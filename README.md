@@ -1,32 +1,34 @@
 # SahneBilet — Otobüs, Tren ve Uçak Bilet Satış Sistemi
 
-* **Canlı Demo (Frontend):** Henüz yayınlanmadı (canlıya alındıktan sonra tıklanabilir URL buraya eklenecek)
-* **Canlı API / Swagger:** Henüz yayınlanmadı (canlıya alındıktan sonra tıklanabilir `/swagger` URL buraya eklenecek)
+* **Canlı Demo (Frontend):** Henüz yayınlanmadı (yerel önizleme: `http://localhost:5500/index.html`)
+* **Canlı API / Swagger:** Henüz yayınlanmadı (yerel API / Swagger: `http://localhost:5050/swagger`)
 
 Çankırı Karatekin Üniversitesi — Bilgisayar Teknolojileri Bölümü **Yapay Zeka Destekli Uygulama Geliştirme** dersi (Öğr. Gör. İsmail Karaman) kapsamında geliştirilen Clean Architecture tabanlı şehirlerarası otobüs, tren ve uçak bilet satış uygulamasıdır.
 
 ## Proje Özeti ve Temel Özellikler
-* **Çok Modlu Sefer Arama:** Otobüs, Tren ve Uçak sekmeleri; **Nereden → Nereye** şehir seçimi, **Tek Yön / Gidiş-Dönüş** tarih arama ve firma/fiyat/saat sıralama
-* **Firma Bazlı Dinamik Ücretlendirme:** Aynı rota ve tarihte farklı firmaların sefer saatine ve koltuk/kabin tipine (`2+1`, `Standart`, `Business`) göre değişen şeffaf bilet fiyatları
-* **Görsel Koltuk Seçimi ve PNR:** Araç tipine göre (`2+1`, `2+2`, `3+3`) koltuk haritası, atomik koltuk kilitleme, sunucu taraflı fiyat doğrulama, PNR üretimi ve **Biletlerim** üzerinden bilet iptali
-* **Kimlik Doğrulama ve Admin Yönetimi:** ASP.NET Core Identity ile kayıt/giriş/çıkış (`Admin` ve `User` rolleri) ve Admin için şehir, firma, sefer ve fiyat yönetim paneli
-* **RESTful API + Kalite Güvencesi:** Swagger/OpenAPI + Global Exception Handling (`ProblemDetails`) + FluentValidation + xUnit birim testleri + mobil/masaüstü uyumlu (`360px` / `768px` / `1280px+`) responsive Frontend
+* **81 İl ve Aranabilir Nereden–Nereye Seçimi:** Türkiye'nin 81 ili (Otogar, Tren Garı ve Havalimanı göstergeleriyle) tıklanınca açılan Türkçe/ASCII uyumlu canlı arama kutusu ve şehir değiştirme (`⇄`) desteğiyle seçilir (`Frontend/js/cityPicker.js`).
+* **Moda Özel 44 Taşıyıcı Firma ve Sefer Arama:** **Otobüs** (35 ulusal/bölgesel firma), **Tren** (4 TCDD Taşımacılık hattı) ve **Uçak** (5 iç hat havayolu şirketi) sekmeleri; seçili ulaşım türüne göre otomatik filtrelenen firma listesi, **Tek Yön / Gidiş-Dönüş** tarih arama ve kalkış saati, fiyat veya süreye göre sıralama.
+* **Firma ve Kabin Sınıfına Göre Fiyatlandırma:** Aynı güzergah ve tarihte farklı firmaların sefer saatine ve koltuk/kabin tipine (`Standart`, `2+1 Tekli / Comfort`, `Business`) göre değişen şeffaf bilet ücretleri.
+* **Görsel Koltuk Haritası ve PNR Yönetimi:** Araç tipine göre (`Bus2Plus1`, `Bus2Plus2`, `Train2Plus2`, `Flight3Plus3`) koltuk haritası, eşzamanlılık korumalı (`IsConcurrencyToken`) atomik koltuk kilitleme, sunucu taraflı fiyat doğrulama, 8 karakterli PNR üretimi ve **Biletlerim** üzerinden kalkış öncesi bilet iptali.
+* **Kimlik Doğrulama, Güvenlik ve Admin Yönetimi:** ASP.NET Core Identity ile kayıt/giriş/çıkış (`Admin` ve `User` rolleri), brute-force lockout koruması, `/api/auth` rate limiting ve Admin için şehir, firma, sefer, fiyat ve tüm siparişleri yönetim paneli.
+* **RESTful API + Kalite Güvencesi:** Swagger/OpenAPI + Global Exception Handling (`ProblemDetails`) + FluentValidation + 14 xUnit birim testi (`tests/SahneBilet.Tests`) + Postman koleksiyonu (`docs/api-collection.json`) + mobil/masaüstü uyumlu (`360px` / `768px` / `1280px+`) responsive Frontend.
 
 ## Mimari ve Çoklu Ajan Yapısı
 * **ER Diyagramı:** [docs/er-diyagrami.md](docs/er-diyagrami.md)
+* **Postman API Koleksiyonu:** [docs/api-collection.json](docs/api-collection.json)
 * **Antigravity Ajan–Skill–Rule Bağlantıları:** [docs/ajan-baglanti-haritasi.md](docs/ajan-baglanti-haritasi.md)
 * **Kök Orkestrasyon Dosyası:** [AGENTS.md](AGENTS.md)
 
 ## Kullanılan Teknolojiler ve AI Araçları
-* .NET 8, ASP.NET Core Web API, EF Core Code-First, Identity, FluentValidation, Swagger/OpenAPI, xUnit
-* HTML5, CSS3, Vanilla JavaScript
+* .NET 8, ASP.NET Core Web API, EF Core Code-First (SQLite yerel, PostgreSQL/SQL Server uyumlu), Identity, FluentValidation, Swagger/OpenAPI, xUnit
+* HTML5, CSS3, Vanilla JavaScript (ES Modülleri, `textContent` / `createElement` ile XSS korumalı DOM)
 * Google Antigravity IDE (çoklu ajan, `SKILL.md` ve tetikleyicili `rules` mimarisi)
 
 ## Yerel Kurulum Adımları
-1. Depoyu klonlayın ve kök dizindeki `appsettings.example.json` dosyasını `src/SahneBilet.API/appsettings.Development.json` olarak kopyalayıp kendi yerel değerlerinizi (`Jwt:Key`, `Seed` parolaları) girin.
-2. `dotnet build` ve `dotnet test` komutlarıyla derleme/test doğrulaması yapın.
-3. `dotnet ef database update --project src/SahneBilet.Infrastructure --startup-project src/SahneBilet.API` ile veritabanını hazırlayın.
-4. `dotnet run --project src/SahneBilet.API` ile API'yi başlatın ve `Frontend/` klasörünü yerel bir HTTP sunucusuyla (`python -m http.server 5500`) açın.
+1. Depoyu klonlayın ve kök dizindeki `appsettings.example.json` dosyasını `src/SahneBilet.API/appsettings.Development.json` olarak kopyalayıp yerel geliştirme değerlerinizi (`Jwt:Key`, `Seed` parolaları) girin.
+2. `dotnet build` ve `dotnet test` komutlarıyla derleme ve 14 xUnit birim testini doğrulayın.
+3. Gerekirse `dotnet tool restore` ardından `dotnet ef database update --project src/SahneBilet.Infrastructure --startup-project src/SahneBilet.API` komutunu çalıştırın (API açılışta da `MigrateAsync()` ve idempotent 81 il / 44 firma tohumlamasını otomatik uygular).
+4. `dotnet run --project src/SahneBilet.API` ile API'yi `http://localhost:5050` adresinde başlatın ve `Frontend/` klasörünü yerel bir HTTP sunucusuyla (`python -m http.server 5500`) açarak `http://localhost:5500/index.html` adresine gidin.
 
 ## Ekran Görüntüleri ve Demo Video
 * Masaüstü ve mobil ekran görüntüleri `assets/` klasörüne eklenecektir.

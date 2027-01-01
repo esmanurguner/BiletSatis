@@ -1,16 +1,17 @@
 # SahneBilet — ER Diyagramı (Otobüs, Tren ve Uçak Bilet Satışı)
 
-Bu diyagram; şehirlerarası otobüs, tren ve uçak seferlerinin listelenmesi, firma ve kabin sınıfına göre fiyatlandırılması, görsel koltuk seçimi ve PNR tabanlı bilet satın alma akışları için Code-First ile oluşturulacak tabloları gösterir.
+Bu diyagram; `src/SahneBilet.Domain/Entities` ve `src/SahneBilet.Infrastructure/Persistence/Configurations/EntityConfigurations.cs` içinde Code-First olarak tanımlanan şehirlerarası otobüs, tren ve uçak bilet satış veritabanı şemasını gösterir.
 
 ```mermaid
 erDiagram
-    CITY ||--o{ TRIP : "kalkis_veya_varis"
-    COMPANY ||--o{ TRIP : "isletir"
-    TRIP ||--|{ TRIP_SEAT : "sahiptir"
-    APPLICATION_USER ||--o{ TICKET_ORDER : "satin_alir"
-    TICKET_ORDER ||--|{ TICKET_ITEM : "icerir"
-    TRIP ||--o{ TICKET_ITEM : "sefer_kalemi"
-    TRIP_SEAT ||--o{ TICKET_ITEM : "koltuk_referansi"
+    CITY ||--o{ TRIP : "kalkis_noktasi (OriginCityId)"
+    CITY ||--o{ TRIP : "varis_noktasi (DestinationCityId)"
+    COMPANY ||--o{ TRIP : "isletir (CompanyId)"
+    TRIP ||--|{ TRIP_SEAT : "sahiptir (TripId)"
+    APPLICATION_USER ||--o{ TICKET_ORDER : "satin_alir (UserId)"
+    TICKET_ORDER ||--|{ TICKET_ITEM : "icerir (TicketOrderId)"
+    TRIP ||--o{ TICKET_ITEM : "sefer_kalemi (TripId)"
+    TRIP_SEAT ||--o{ TICKET_ITEM : "koltuk_referansi (TripSeatId)"
 
     CITY {
         int Id PK
@@ -62,7 +63,9 @@ erDiagram
     APPLICATION_USER {
         string Id PK
         string FullName
-        string Email UK
+        string UserName
+        string NormalizedUserName UK
+        string Email
         string PasswordHash
         datetime CreatedAtUtc
     }
@@ -93,10 +96,25 @@ erDiagram
     }
 ```
 
-## Temel Kısıtlar
-* `TRIP.AvailableSeats`, `0` ile `TRIP.TotalSeats` arasında kalmalıdır ve koltuk kilitleme sırasında eşzamanlılık denetimi uygulanır.
-* `(TRIP_SEAT.TripId, TRIP_SEAT.SeatNumber)` ikilisi ve `(COMPANY.Name, COMPANY.TransportMode)` ikilisi benzersizdir (`Unique Index`).
-* `APPLICATION_USER` benzersizliği ASP.NET Core Identity `NormalizedUserName` benzersiz indeksi ve servis doğrulamasıyla korunur.
-* `TRIP.BasePrice`, `TRIP.BusinessSurcharge`, `TICKET_ITEM.UnitPrice` ve `TICKET_ORDER.TotalAmount` alanları `decimal(18,2)` hassasiyetindedir.
-* `TICKET_ORDER.TotalAmount`, istemciden değil sunucuda `sum(TICKET_ITEM.UnitPrice)` ile hesaplanır; `UnitPrice` ise seferin `BasePrice` ve koltuğun `SeatClass` farkından belirlenir.
-* `TICKET_ORDER.PnrCode` benzersizdir (8 karakter) ve bilet iptal edildiğinde ilgili `TRIP_SEAT.IsBooked` değerleri yeniden `false` yapılır.
+## Enum Eşlemeleri (`SahneBilet.Domain.Enums`)
+* `TransportMode`: `Bus = 1` (Otobüs), `Train = 2` (Tren), `Flight = 3` (Uçak)
+* `SeatLayoutType`: `Bus2Plus1 = 1`, `Bus2Plus2 = 2`, `Train2Plus2 = 3`, `Flight3Plus3 = 4`
+* `SeatClass`: `Standard = 1`, `Comfort = 2`, `Business = 3`
+* `TripType`: `OneWay = 1` (Tek Yön), `RoundTrip = 2` (Gidiş-Dönüş)
+* `JourneyDirection`: `Outbound = 1` (Gidiş), `Return = 2` (Dönüş)
+* `OrderStatus`: `Confirmed = 1` (Onaylandı), `Cancelled = 2` (İptal Edildi)
+
+## Temel Kısıtlar ve İndeksler
+* **81 İl ve 44 Firma Tohumlaması:** `TurkeyCatalogData` + `DatabaseSeeder` üzerinden Türkiye'nin 81 ili ile 35 otobüs, 4 TCDD tren ve 5 havayolu firması idempotent olarak yüklenir.
+* **Benzersizlik Kısıtları:**
+  * `CITY.Name` ve `CITY.Code` alanları ayrı ayrı benzersizdir (`Unique Index`).
+  * `COMPANY(Name, TransportMode)` bileşik indeksi benzersizdir (`Unique Index`).
+  * `TRIP_SEAT(TripId, SeatNumber)` bileşik indeksi benzersizdir (`Unique Index`).
+  * `TICKET_ORDER.PnrCode` benzersizdir (8 karakterli alfanümerik PNR).
+  * `APPLICATION_USER` tekilliği ASP.NET Core Identity `NormalizedUserName` benzersiz indeksi ve `AuthService` e-posta kontrolü ile sağlanır.
+* **Veri Bütünlüğü ve Eşzamanlılık:**
+  * `TRIP.AvailableSeats` (`0..TotalSeats`) ve `TRIP_SEAT.IsBooked` alanları EF Core `IsConcurrencyToken()` ile korunur; çakışmada `409 Conflict` döndürülür.
+  * `TRIP.BasePrice`, `TRIP.BusinessSurcharge`, `TICKET_ITEM.UnitPrice` ve `TICKET_ORDER.TotalAmount` alanları `decimal(18,2)` hassasiyetindedir.
+  * `TICKET_ORDER.TotalAmount` istemciden değil sunucuda `TicketPricingCalculator` üzerinden `sum(TICKET_ITEM.UnitPrice)` olarak hesaplanır.
+  * Kalkış saati geçmiş seferler için standart kullanıcı iptali engellenir; onaylanan iptallerde `TICKET_SEAT.IsBooked = false` yapılarak `TRIP.AvailableSeats` geri artırılır.
+  * `TRIP` silme davranışında `Company`, `OriginCity` ve `DestinationCity` ilişkileri `Restrict`, `TripSeat` ve `TicketItem` sipariş alt kayıtları `Cascade` olarak yapılandırılmıştır.
