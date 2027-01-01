@@ -1,0 +1,37 @@
+## .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+*.log
+TestResults/
+
+## Veritabanı ve Geçici Dosyalar
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.mdf
+*.ldf
+
+## Gizli Yapılandırmalar (ASLA COMMIT ETME)
+appsettings.Development.json
+appsettings.Production.json
+appsettings.Local.json
+.env
+.env.local
+secrets.json
+
+## Node / Frontend Araçları
+node_modules/
+dist/
+.vite/
+
+## İşletim Sistemi / IDE
+.DS_Store
+Thumbs.db
+.vscode/

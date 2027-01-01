@@ -1,0 +1,280 @@
+{
+  "info": {
+    "name": "SahneBilet API — Otobüs, Tren ve Uçak Bilet Satışı",
+    "_postman_id": "9f6b51e4-6b20-4d30-9f88-58f083a2d411",
+    "description": "SahneBilet çok modlu ulaşım bilet satış sistemi Postman v2.1 API koleksiyonu.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5050/api" },
+    { "key": "token", "value": "" },
+    { "key": "userEmail", "value": "user@sahnebilet.local" },
+    { "key": "userPassword", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register (User)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Yeni Yolcu\",\n  \"email\": \"yolcu@ornek.com\",\n  \"password\": \"{{userPassword}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/auth/logout"
+          }
+        },
+        {
+          "name": "Me (Current User)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cities",
+      "item": [
+        {
+          "name": "Get All Cities",
+          "request": { "method": "GET", "url": "{{baseUrl}}/cities" }
+        },
+        {
+          "name": "Create City (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/cities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Kayseri\",\n  \"code\": \"ASR\",\n  \"hasBusTerminal\": true,\n  \"hasTrainStation\": false,\n  \"hasAirport\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Update City (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/cities/9",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Kayseri\",\n  \"code\": \"ASR\",\n  \"hasBusTerminal\": true,\n  \"hasTrainStation\": true,\n  \"hasAirport\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete City (Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/cities/9"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Companies",
+      "item": [
+        {
+          "name": "Get Companies (All or Filtered)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/companies?transportMode=1" }
+        },
+        {
+          "name": "Create Company (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/companies",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Nilüfer Turizm\",\n  \"transportMode\": 1,\n  \"brandColor\": \"#1D4ED8\",\n  \"defaultCabinNote\": \"2+1 Rahat Hat\",\n  \"isActive\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Company (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/companies/9",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Nilüfer Turizm\",\n  \"transportMode\": 1,\n  \"brandColor\": \"#1D4ED8\",\n  \"defaultCabinNote\": \"2+1 Rahat Hat + Wi-Fi\",\n  \"isActive\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete Company (Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/companies/9"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Trips",
+      "item": [
+        {
+          "name": "Search Trips (One-Way & Price Sort)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/trips?originCityId=1&destinationCityId=2&sortBy=price_asc"
+          }
+        },
+        {
+          "name": "Search Trips (Round-Trip)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/trips?originCityId=1&destinationCityId=2&departureDate=2027-01-02&returnDate=2027-01-04"
+          }
+        },
+        {
+          "name": "Get All Trips (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/trips/admin"
+          }
+        },
+        {
+          "name": "Get Trip Detail & Seat Map",
+          "request": { "method": "GET", "url": "{{baseUrl}}/trips/1" }
+        },
+        {
+          "name": "Get Trip Seats",
+          "request": { "method": "GET", "url": "{{baseUrl}}/trips/1/seats" }
+        },
+        {
+          "name": "Create Trip (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/trips",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tripCode\": \"YHT-909\",\n  \"companyId\": 4,\n  \"originCityId\": 1,\n  \"destinationCityId\": 2,\n  \"departureTerminal\": \"Söğütlüçeşme YHT Garı\",\n  \"arrivalTerminal\": \"Ankara YHT Garı\",\n  \"departureTimeUtc\": \"2027-02-01T07:30:00Z\",\n  \"arrivalTimeUtc\": \"2027-02-01T12:00:00Z\",\n  \"basePrice\": 600,\n  \"businessSurcharge\": 280,\n  \"seatLayoutType\": 3,\n  \"totalSeats\": 24,\n  \"isActive\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Trip (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/trips/1",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tripCode\": \"KML-101\",\n  \"companyId\": 1,\n  \"originCityId\": 1,\n  \"destinationCityId\": 2,\n  \"departureTerminal\": \"Esenler Otogarı\",\n  \"arrivalTerminal\": \"AŞTİ Otogarı\",\n  \"departureTimeUtc\": \"2027-02-01T05:30:00Z\",\n  \"arrivalTimeUtc\": \"2027-02-01T11:30:00Z\",\n  \"basePrice\": 820,\n  \"businessSurcharge\": 140,\n  \"isActive\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete Trip (Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/trips/1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "TicketOrders",
+      "item": [
+        {
+          "name": "Purchase Ticket (One-Way)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/ticket-orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tripType\": 1,\n  \"outboundTripId\": 1,\n  \"outboundSeats\": [\n    { \"seatNumber\": \"2A\", \"passengerName\": \"Demo Yolcu\" }\n  ],\n  \"contactEmail\": \"user@sahnebilet.local\",\n  \"contactPhone\": \"05551112233\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get My Orders",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/ticket-orders/my"
+          }
+        },
+        {
+          "name": "Get Order By Id",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/ticket-orders/1"
+          }
+        },
+        {
+          "name": "Cancel Order",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/ticket-orders/1/cancel"
+          }
+        },
+        {
+          "name": "Get All Orders (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/ticket-orders"
+          }
+        }
+      ]
+    }
+  ]
+}
