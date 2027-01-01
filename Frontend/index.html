@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SahneBilet — Otobüs, Tren ve Uçak Bilet Satışı</title>
+  <link rel="stylesheet" href="css/styles.css?v=2" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#search" class="brand" id="brandHomeLink">
+        <span class="brand-mark" aria-hidden="true">SB</span>
+        <div>
+          <p class="brand-title">SahneBilet</p>
+          <p class="brand-sub">Otobüs • Tren • Uçak Bilet Portalı</p>
+        </div>
+      </a>
+
+      <nav class="main-nav" aria-label="Ana Menü">
+        <button type="button" class="nav-btn active" data-view="search">Sefer Ara</button>
+        <button type="button" class="nav-btn" data-view="orders">Biletlerim</button>
+        <button type="button" class="nav-btn hidden" id="adminNavBtn" data-view="admin">Yönetim Paneli</button>
+      </nav>
+
+      <div class="auth-bar" id="authBar">
+        <span class="user-pill hidden" id="userPill"></span>
+        <button type="button" class="btn btn-outline btn-sm" id="openAuthBtn">Giriş Yap / Kayıt Ol</button>
+        <button type="button" class="btn btn-outline btn-sm hidden" id="logoutBtn">Çıkış Yap</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero" id="heroSection">
+    <div class="container">
+      <h1>Türkiye'nin Dört Bir Yanına Otobüs, Tren ve Uçak Bileti</h1>
+      <p>Nereden nereye seyahat edeceğinizi ve tarihinizi seçin; firmalara, saatlere ve koltuk tipine göre değişen bilet ücretlerini anında karşılaştırın.</p>
+
+      <form class="search-card" id="searchForm">
+        <div class="search-top-controls">
+          <div class="mode-tabs" role="group" aria-label="Ulaşım Türü">
+            <button type="button" class="pill-tab active" data-mode="1">Otobüs</button>
+            <button type="button" class="pill-tab" data-mode="2">Tren</button>
+            <button type="button" class="pill-tab" data-mode="3">Uçak</button>
+          </div>
+
+          <div class="trip-type-toggle" role="group" aria-label="Yolculuk Tipi">
+            <button type="button" class="pill-tab active" data-trip-type="1">Tek Yön</button>
+            <button type="button" class="pill-tab" data-trip-type="2">Gidiş-Dönüş</button>
+          </div>
+        </div>
+
+        <div class="search-grid">
+          <div class="route-pair">
+            <div class="field">
+              <label for="originCityTrigger">Nereden</label>
+              <div class="city-picker" id="originCityPicker">
+                <input type="hidden" id="originCitySelect" name="originCityId" value="" />
+                <button type="button" id="originCityTrigger" class="city-picker-trigger" aria-haspopup="listbox" aria-expanded="false">
+                  Tüm Kalkış Şehirleri
+                </button>
+                <div class="city-picker-popover hidden" id="originCityPopover">
+                  <input type="search" id="originCitySearchInput" class="city-picker-search" placeholder="81 il içinde ara (ör. İstanbul, IST)..." aria-label="Kalkış ili ara" autocomplete="off" />
+                  <ul class="city-picker-list" id="originCityList" role="listbox" aria-label="Kalkış illeri"></ul>
+                </div>
+              </div>
+            </div>
+
+            <button type="button" class="swap-btn" id="swapCitiesBtn" title="Kalkış ve varışı değiştir" aria-label="Kalkış ve varış şehirlerini değiştir">⇄</button>
+
+            <div class="field">
+              <label for="destinationCityTrigger">Nereye</label>
+              <div class="city-picker" id="destinationCityPicker">
+                <input type="hidden" id="destinationCitySelect" name="destinationCityId" value="" />
+                <button type="button" id="destinationCityTrigger" class="city-picker-trigger" aria-haspopup="listbox" aria-expanded="false">
+                  Tüm Varış Şehirleri
+                </button>
+                <div class="city-picker-popover hidden" id="destinationCityPopover">
+                  <input type="search" id="destinationCitySearchInput" class="city-picker-search" placeholder="81 il içinde ara (ör. Ankara, ANK)..." aria-label="Varış ili ara" autocomplete="off" />
+                  <ul class="city-picker-list" id="destinationCityList" role="listbox" aria-label="Varış illeri"></ul>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="departureDateInput">Gidiş Tarihi</label>
+            <input type="date" id="departureDateInput" name="departureDate" />
+          </div>
+
+          <div class="field hidden" id="returnDateField">
+            <label for="returnDateInput">Dönüş Tarihi</label>
+            <input type="date" id="returnDateInput" name="returnDate" />
+          </div>
+
+          <div class="field">
+            <label for="companyFilterSelect">Firma Filtresi</label>
+            <select id="companyFilterSelect" name="companyId">
+              <option value="">Tüm Firmalar</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="sortBySelect">Sıralama</label>
+            <select id="sortBySelect" name="sortBy">
+              <option value="departure_asc">Kalkış Saati (En Erken)</option>
+              <option value="price_asc">Fiyat (En Ucuz)</option>
+              <option value="price_desc">Fiyat (En Yüksek)</option>
+              <option value="duration_asc">Süre (En Hızlı)</option>
+            </select>
+          </div>
+
+          <div class="search-actions">
+            <button type="submit" class="btn btn-accent" id="searchSubmitBtn">Sefer Ara</button>
+            <button type="button" class="btn btn-outline" id="resetFiltersBtn">Temizle</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <main class="container">
+    <div id="globalToast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- Search View -->
+    <section id="searchView">
+      <div class="roundtrip-bar hidden" id="roundTripCartBar">
+        <div class="roundtrip-legs" id="roundTripSummaryText"></div>
+        <button type="button" class="btn btn-accent" id="openRoundTripCheckoutBtn">Gidiş-Dönüş Satın Al</button>
+      </div>
+
+      <div class="section-head">
+        <h2 id="resultsHeading">Yaklaşan Seferler ve Firma Fiyatları</h2>
+        <span class="cabin-note" id="resultsCountLabel"></span>
+      </div>
+
+      <div id="searchLoadingState" class="status-panel hidden">
+        <div class="spinner" aria-hidden="true"></div>
+        <p>Sefer saatleri ve güncel firma ücretleri yükleniyor...</p>
+      </div>
+
+      <div id="searchErrorState" class="status-panel error hidden">
+        <p id="searchErrorText"></p>
+        <button type="button" class="btn btn-outline" id="retrySearchBtn">Tekrar Dene</button>
+      </div>
+
+      <div id="searchEmptyState" class="status-panel hidden">
+        <p>Seçtiğiniz şehir, tarih veya firma kriterine uygun aktif sefer bulunamadı.</p>
+        <button type="button" class="btn btn-primary" id="clearEmptyBtn">Tüm Yaklaşan Seferleri Göster</button>
+      </div>
+
+      <div id="searchSuccessState" class="hidden">
+        <div id="outboundGroup">
+          <h3 class="results-group-title" id="outboundTitle">Gidiş Seferleri</h3>
+          <div class="trip-list" id="outboundTripList"></div>
+        </div>
+
+        <div id="returnGroup" class="hidden">
+          <h3 class="results-group-title" id="returnTitle">Dönüş Seferleri</h3>
+          <div class="trip-list" id="returnTripList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Orders View -->
+    <section id="ordersView" class="hidden">
+      <div class="section-head">
+        <h2>Biletlerim ve PNR Geçmişi</h2>
+        <button type="button" class="btn btn-outline btn-sm" id="refreshOrdersBtn">Yenile</button>
+      </div>
+
+      <div id="ordersGuestState" class="status-panel hidden">
+        <p>Aldığınız biletleri ve PNR kodlarınızı görmek için lütfen giriş yapınız.</p>
+        <button type="button" class="btn btn-primary" id="ordersLoginBtn">Giriş Yap</button>
+      </div>
+
+      <div id="ordersLoadingState" class="status-panel hidden">
+        <div class="spinner" aria-hidden="true"></div>
+        <p>Biletleriniz getiriliyor...</p>
+      </div>
+
+      <div id="ordersErrorState" class="status-panel error hidden">
+        <p id="ordersErrorText"></p>
+        <button type="button" class="btn btn-outline" id="retryOrdersBtn">Tekrar Dene</button>
+      </div>
+
+      <div id="ordersEmptyState" class="status-panel hidden">
+        <p>Henüz satın alınmış bir biletiniz bulunmuyor.</p>
+        <button type="button" class="btn btn-primary" id="goToSearchFromOrdersBtn">Sefer Ara</button>
+      </div>
+
+      <div id="ordersSuccessState" class="hidden"></div>
+    </section>
+
+    <!-- Admin View -->
+    <section id="adminView" class="hidden">
+      <div class="section-head">
+        <h2>Yönetim Paneli</h2>
+      </div>
+
+      <div id="adminDeniedState" class="status-panel error hidden">
+        <p>Bu alan yalnızca Admin yetkisine sahip yöneticiler içindir.</p>
+      </div>
+
+      <div id="adminWorkspace" class="hidden">
+        <div class="admin-tabs">
+          <button type="button" class="pill-tab active" data-admin-tab="trips">Seferler</button>
+          <button type="button" class="pill-tab" data-admin-tab="companies">Firmalar</button>
+          <button type="button" class="pill-tab" data-admin-tab="cities">Şehirler</button>
+          <button type="button" class="pill-tab" data-admin-tab="orders">Tüm Siparişler</button>
+        </div>
+
+        <div id="adminContent"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Seat Selection & Checkout Modal -->
+  <div id="seatModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="seatModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="seatModalTitle">Koltuk Seçimi</h3>
+          <p class="cabin-note" id="seatModalSubtitle"></p>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" id="closeSeatModalBtn" aria-label="Kapat">✕</button>
+      </div>
+
+      <div id="seatLoadingState" class="status-panel hidden">
+        <div class="spinner" aria-hidden="true"></div>
+        <p>Koltuk haritası yükleniyor...</p>
+      </div>
+
+      <div id="seatErrorState" class="status-panel error hidden">
+        <p id="seatErrorText"></p>
+        <button type="button" class="btn btn-outline" id="retrySeatBtn">Tekrar Dene</button>
+      </div>
+
+      <div id="seatSuccessState" class="hidden">
+        <div class="seat-legend">
+          <span class="legend-item"><span class="legend-box std"></span> Standart</span>
+          <span class="legend-item"><span class="legend-box biz"></span> 2+1 / Business</span>
+          <span class="legend-item"><span class="legend-box sel"></span> Seçili</span>
+          <span class="legend-item"><span class="legend-box booked"></span> Dolu</span>
+        </div>
+
+        <div class="seat-cabin">
+          <div class="cabin-front-label" id="cabinFrontLabel">Ön Taraf</div>
+          <div class="seat-rows" id="seatRowsContainer"></div>
+        </div>
+
+        <div id="seatPassengerSection">
+          <h4>Seçilen Koltuklar ve Yolcu Bilgileri</h4>
+          <div class="passenger-list" id="seatPassengerList"></div>
+          <p class="cabin-note" id="seatTotalPreview"></p>
+        </div>
+
+        <div id="directContactSection" class="hidden">
+          <div class="form-grid">
+            <div class="field">
+              <label for="checkoutEmailInput">İletişim E-postası</label>
+              <input type="email" id="checkoutEmailInput" placeholder="ornek@eposta.com" />
+            </div>
+            <div class="field">
+              <label for="checkoutPhoneInput">İletişim Telefonu</label>
+              <input type="tel" id="checkoutPhoneInput" placeholder="0555 000 00 00" />
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline" id="cancelSeatSelectionBtn">Vazgeç</button>
+          <button type="button" class="btn btn-accent" id="confirmSeatSelectionBtn">Devam Et</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Round-trip Checkout Modal -->
+  <div id="checkoutModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="checkoutModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="checkoutModalTitle">Gidiş-Dönüş Bilet Özeti</h3>
+          <p class="cabin-note">Tüm tutarlar sunucu tarafından koltuk sınıfına göre doğrulanır.</p>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" id="closeCheckoutModalBtn" aria-label="Kapat">✕</button>
+      </div>
+
+      <div id="checkoutSummaryContent"></div>
+
+      <div class="form-grid" style="margin-top:12px;">
+        <div class="field">
+          <label for="rtContactEmail">İletişim E-postası</label>
+          <input type="email" id="rtContactEmail" placeholder="ornek@eposta.com" />
+        </div>
+        <div class="field">
+          <label for="rtContactPhone">İletişim Telefonu</label>
+          <input type="tel" id="rtContactPhone" placeholder="0555 000 00 00" />
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+        <button type="button" class="btn btn-outline" id="cancelRtCheckoutBtn">Geri Dön</button>
+        <button type="button" class="btn btn-accent" id="submitRtCheckoutBtn">Bileti Satın Al</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auth Modal -->
+  <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-head">
+        <h3 id="authModalTitle">Giriş Yap veya Kayıt Ol</h3>
+        <button type="button" class="btn btn-outline btn-sm" id="closeAuthModalBtn" aria-label="Kapat">✕</button>
+      </div>
+
+      <div class="admin-tabs">
+        <button type="button" class="pill-tab active" id="authTabLogin">Giriş Yap</button>
+        <button type="button" class="pill-tab" id="authTabRegister">Kayıt Ol</button>
+      </div>
+
+      <div id="authFormError" class="toast error hidden"></div>
+
+      <form id="loginForm">
+        <div class="form-grid" style="grid-template-columns:1fr;">
+          <div class="field">
+            <label for="loginEmailInput">E-posta</label>
+            <input type="email" id="loginEmailInput" required placeholder="kullanici@ornek.com" />
+          </div>
+          <div class="field">
+            <label for="loginPasswordInput">Şifre</label>
+            <input type="password" id="loginPasswordInput" required placeholder="••••••••" />
+          </div>
+          <button type="submit" class="btn btn-primary" id="loginSubmitBtn">Giriş Yap</button>
+        </div>
+      </form>
+
+      <form id="registerForm" class="hidden">
+        <div class="form-grid" style="grid-template-columns:1fr;">
+          <div class="field">
+            <label for="regNameInput">Ad Soyad</label>
+            <input type="text" id="regNameInput" required placeholder="Adınız Soyadınız" />
+          </div>
+          <div class="field">
+            <label for="regEmailInput">E-posta</label>
+            <input type="email" id="regEmailInput" required placeholder="kullanici@ornek.com" />
+          </div>
+          <div class="field">
+            <label for="regPasswordInput">Şifre (En az 6 karakter)</label>
+            <input type="password" id="regPasswordInput" required minlength="6" placeholder="En az 6 karakter" />
+          </div>
+          <button type="submit" class="btn btn-accent" id="registerSubmitBtn">Hesap Oluştur</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js?v=2"></script>
+</body>
+</html>
