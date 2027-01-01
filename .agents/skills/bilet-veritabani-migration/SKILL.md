@@ -1,6 +1,6 @@
 ---
 name: bilet-veritabani-migration
-description: "EF Core Code-First şema tasarımı, migration dosyaları, Seed Data (1 Admin, 1 User ve demo konser/seminer kayıtları) ve yerelden bulut veritabanına (PostgreSQL/Azure SQL) geçiş adımlarını yönetmek için kullanılır."
+description: "EF Core Code-First şema tasarımı, migration dosyaları, Seed Data (1 Admin, 1 User, 81 il, 44 firma ve örnek otobüs/tren/uçak seferleri) ve yerelden bulut veritabanına (PostgreSQL/Azure SQL) geçiş adımlarını yönetmek için kullanılır."
 ---
 
 # Bilet Veritabanı, Migration ve Seed Data Yeteneği
@@ -8,7 +8,7 @@ description: "EF Core Code-First şema tasarımı, migration dosyaları, Seed Da
 Bu yetenek, veritabanı şemasının sürüm kontrolü altında tutulmasını ve projenin ilk çalıştırmada test edilebilir olmasını sağlar.
 
 ## Kullanan Ajanlar ve Bağlı Kurallar
-* Ajanlar: [bilet-mimari](../../agents/bilet-mimari.md), [etkinlik-gelistirici](../../agents/etkinlik-gelistirici.md)
+* Ajanlar: [bilet-mimari](../../agents/bilet-mimari.md), [bilet-gelistirici](../../agents/bilet-gelistirici.md)
 * Kurallar: [veritabani-ve-migration-kurallari.md](../../rules/veritabani-ve-migration-kurallari.md)
 
 ## 5 Adımlı Uygulama Akışı

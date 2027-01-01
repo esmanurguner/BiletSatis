@@ -8,7 +8,7 @@ description: "SahneBilet projesinde ASP.NET Core Identity (Admin ve User rolleri
 Bu yetenek, kimlik doğrulama, rol bazlı yetkilendirme ve canlı yayın güvenliğini standartlaştırır.
 
 ## Kullanan Ajanlar ve Bağlı Kurallar
-* Ajanlar: [etkinlik-gelistirici](../../agents/etkinlik-gelistirici.md), [guvenlik-denetci](../../agents/guvenlik-denetci.md)
+* Ajanlar: [bilet-gelistirici](../../agents/bilet-gelistirici.md), [guvenlik-denetci](../../agents/guvenlik-denetci.md)
 * Kurallar: [guvenlik-ve-dto-kurallari.md](../../rules/guvenlik-ve-dto-kurallari.md)
 
 ## 5 Adımlı Uygulama Akışı

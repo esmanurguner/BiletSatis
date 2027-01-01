@@ -8,7 +8,7 @@ description: "SahneBilet projesinde Clean Architecture katman sınırları (Doma
 Bu yetenek, **SahneBilet** uygulamasının spagetti koda dönüşmeden Clean Architecture ilkeleriyle kurulmasını ve geliştirilmesini sağlar.
 
 ## Kullanan Ajanlar ve Bağlı Kurallar
-* Ajanlar: [bilet-mimari](../../agents/bilet-mimari.md), [sahne-orkestrator](../../agents/sahne-orkestrator.md)
+* Ajanlar: [bilet-mimari](../../agents/bilet-mimari.md), [bilet-orkestrator](../../agents/bilet-orkestrator.md)
 * Kurallar: [kodlama-ve-mimari-kurallari.md](../../rules/kodlama-ve-mimari-kurallari.md)
 
 ## Ne Zaman Kullanılmaz?

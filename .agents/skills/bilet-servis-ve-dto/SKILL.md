@@ -1,6 +1,6 @@
 ---
 name: bilet-servis-ve-dto
-description: "SahneBilet Application ve API katmanlarında I... arayüzlü ...Async iş servisleri, Request/Response DTO sınıfları ve FluentValidation kuralları üretmek için kullanılır. Etkinlik CRUD, filtreleme ve bilet satın alma iş mantığı yazılırken kullanılır."
+description: "SahneBilet Application ve API katmanlarında I... arayüzlü ...Async iş servisleri, Request/Response DTO sınıfları ve FluentValidation kuralları üretmek için kullanılır. Şehir, firma ve sefer CRUD, güzergah/tarih/firma filtreleme ve bilet satın alma iş mantığı yazılırken kullanılır."
 ---
 
 # Bilet Servis, DTO ve Doğrulama Yeteneği
@@ -8,7 +8,7 @@ description: "SahneBilet Application ve API katmanlarında I... arayüzlü ...As
 Bu yetenek, iş mantığını Controller'lardan soyutlar ve veritabanı varlıklarının doğrudan dışarı sızmasını engeller.
 
 ## Kullanan Ajanlar ve Bağlı Kurallar
-* Ajanlar: [etkinlik-gelistirici](../../agents/etkinlik-gelistirici.md)
+* Ajanlar: [bilet-gelistirici](../../agents/bilet-gelistirici.md)
 * Kurallar: [kodlama-ve-mimari-kurallari.md](../../rules/kodlama-ve-mimari-kurallari.md), [guvenlik-ve-dto-kurallari.md](../../rules/guvenlik-ve-dto-kurallari.md), [hata-yonetimi-ve-api-kurallari.md](../../rules/hata-yonetimi-ve-api-kurallari.md)
 
 ## 5 Adımlı Uygulama Akışı

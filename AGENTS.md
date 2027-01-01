@@ -61,17 +61,17 @@ dotnet ef database update --project src/SahneBilet.Infrastructure --startup-proj
 
 | Ajan Dosyası | Rol | Yetki | Bağlı Yetenekler (`SKILL.md`) | Öncelikli Kurallar |
 | --- | --- | --- | --- | --- |
-| [sahne-orkestrator](.agents/agents/sahne-orkestrator.md) | Yönetici / Orkestratör | Planlama ve yönlendirme | Tüm yeteneklerin kapsamını koordine eder | [kodlama-ve-mimari](.agents/rules/kodlama-ve-mimari-kurallari.md), [test-ve-git-hijyen](.agents/rules/test-ve-git-hijyen-kurallari.md) |
+| [bilet-orkestrator](.agents/agents/bilet-orkestrator.md) | Yönetici / Orkestratör | Planlama ve yönlendirme | Tüm yeteneklerin kapsamını koordine eder | [kodlama-ve-mimari](.agents/rules/kodlama-ve-mimari-kurallari.md), [test-ve-git-hijyen](.agents/rules/test-ve-git-hijyen-kurallari.md) |
 | [bilet-mimari](.agents/agents/bilet-mimari.md) | Mimari ve Veri Modeli Uzmanı | Okuma/Tasarım (`.md`, taslak) | [bilet-katmanli-mimari](.agents/skills/bilet-katmanli-mimari/SKILL.md), [bilet-veritabani-migration](.agents/skills/bilet-veritabani-migration/SKILL.md) | [kodlama-ve-mimari](.agents/rules/kodlama-ve-mimari-kurallari.md), [veritabani-ve-migration](.agents/rules/veritabani-ve-migration-kurallari.md) |
-| [etkinlik-gelistirici](.agents/agents/etkinlik-gelistirici.md) | Backend / API ve Identity Uzmanı | Yazma (`src/`) | [bilet-servis-ve-dto](.agents/skills/bilet-servis-ve-dto/SKILL.md), [bilet-identity-guvenlik](.agents/skills/bilet-identity-guvenlik/SKILL.md), [bilet-veritabani-migration](.agents/skills/bilet-veritabani-migration/SKILL.md) | [guvenlik-ve-dto](.agents/rules/guvenlik-ve-dto-kurallari.md), [hata-yonetimi-ve-api](.agents/rules/hata-yonetimi-ve-api-kurallari.md), [veritabani-ve-migration](.agents/rules/veritabani-ve-migration-kurallari.md) |
+| [bilet-gelistirici](.agents/agents/bilet-gelistirici.md) | Backend / API ve Identity Uzmanı | Yazma (`src/`) | [bilet-servis-ve-dto](.agents/skills/bilet-servis-ve-dto/SKILL.md), [bilet-identity-guvenlik](.agents/skills/bilet-identity-guvenlik/SKILL.md), [bilet-veritabani-migration](.agents/skills/bilet-veritabani-migration/SKILL.md) | [guvenlik-ve-dto](.agents/rules/guvenlik-ve-dto-kurallari.md), [hata-yonetimi-ve-api](.agents/rules/hata-yonetimi-ve-api-kurallari.md), [veritabani-ve-migration](.agents/rules/veritabani-ve-migration-kurallari.md) |
 | [vitrin-tasarimci](.agents/agents/vitrin-tasarimci.md) | Responsive Frontend Uzmanı | Yazma (`Frontend/`) | [bilet-vitrin-responsive](.agents/skills/bilet-vitrin-responsive/SKILL.md) | [ui-ve-responsive](.agents/rules/ui-ve-responsive-kurallari.md), [guvenlik-ve-dto](.agents/rules/guvenlik-ve-dto-kurallari.md) |
 | [test-uzmani](.agents/agents/test-uzmani.md) | Test ve API Koleksiyonu Uzmanı | Yazma (`tests/`, `docs/api-collection.json`) | [bilet-xunit-test](.agents/skills/bilet-xunit-test/SKILL.md) | [test-ve-git-hijyen](.agents/rules/test-ve-git-hijyen-kurallari.md), [hata-yonetimi-ve-api](.agents/rules/hata-yonetimi-ve-api-kurallari.md) |
 | [guvenlik-denetci](.agents/agents/guvenlik-denetci.md) | SOLID, Güvenlik ve Kod Denetçisi | Salt okunur (Read-Only) | [bilet-solid-denetim](.agents/skills/bilet-solid-denetim/SKILL.md), [bilet-identity-guvenlik](.agents/skills/bilet-identity-guvenlik/SKILL.md) | [guvenlik-ve-dto](.agents/rules/guvenlik-ve-dto-kurallari.md), [kodlama-ve-mimari](.agents/rules/kodlama-ve-mimari-kurallari.md) |
 
 ### Standart İş Akışı (5 Aşama)
-1. **Planlama:** `sahne-orkestrator` isteği analiz eder, kapsam ve Issue referansını belirler.
+1. **Planlama:** `bilet-orkestrator` isteği analiz eder, kapsam ve Issue referansını belirler.
 2. **Mimari ve Şema:** `bilet-mimari` katman yerleşimini, ER/entity ilişkilerini ve DI yaşam sürelerini onaylar.
-3. **Geliştirme:** `etkinlik-gelistirici` (`src/`) ve `vitrin-tasarimci` (`Frontend/`) birbirinin klasörüne dokunmadan üretim yapar.
+3. **Geliştirme:** `bilet-gelistirici` (`src/`) ve `vitrin-tasarimci` (`Frontend/`) birbirinin klasörüne dokunmadan üretim yapar.
 4. **Test:** `test-uzmani` iş mantığı testlerini (`tests/`) ve Postman koleksiyonunu günceller.
 5. **Salt Okunur Denetim:** `guvenlik-denetci` kodu değiştirmeden SOLID, güvenlik, DTO, null uyarısı (`CS8618`, `CS8602`) ve `dotnet build` / `dotnet test` sonuçlarını raporlar.
 

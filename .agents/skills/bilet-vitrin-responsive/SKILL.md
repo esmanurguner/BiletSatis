@@ -1,6 +1,6 @@
 ---
 name: bilet-vitrin-responsive
-description: "SahneBilet Frontend/ klasöründe mobil öncelikli (360px/768px/1280px) HTML5/CSS3/JS etkinlik vitrini, bilet satın alma akışı, 4 UI durumu (loading, empty, error, success) ve REST API istemci katmanı geliştirmek için kullanılır."
+description: "SahneBilet Frontend/ klasöründe mobil öncelikli (360px/768px/1280px) HTML5/CSS3/JS otobüs, tren ve uçak sefer vitrini, görsel koltuk seçimiyle bilet satın alma akışı, 4 UI durumu (loading, empty, error, success) ve REST API istemci katmanı geliştirmek için kullanılır."
 ---
 
 # Bilet Vitrin Responsive UI Yeteneği
