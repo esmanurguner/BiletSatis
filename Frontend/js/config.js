@@ -1,5 +1,5 @@
 // Canlı Render API adresi belli olduğunda yalnızca aşağıdaki tek satırı doldurun (ör. "https://sahnebilet-api.onrender.com/api").
-const PRODUCTION_API_URL = "";
+const PRODUCTION_API_URL = "https://sahnebilet-api.onrender.com/api";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", ""]);
 const isLocalHost = LOCAL_HOSTS.has(window.location.hostname);
