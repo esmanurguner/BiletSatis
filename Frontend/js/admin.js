@@ -1,23 +1,102 @@
 import { api } from "./api.js";
 import { state, isAdmin } from "./state.js";
-import { el, clearNode, formatPrice, formatTrDateTime } from "./formatters.js";
+import {
+  el,
+  clearNode,
+  formatPrice,
+  formatTrDateTime,
+  normalizeSearchText
+} from "./formatters.js";
 
 let currentAdminTab = "trips";
+let adminCallbacks = {
+  onCatalogUpdated: async () => {},
+  showToast: () => {}
+};
+
+const TAB_FETCHERS = {
+  trips: () => api.getAdminTrips(),
+  companies: () => api.getCompanies("", true),
+  cities: () => api.getCities(),
+  orders: () => api.getAllOrders()
+};
 
 export function initAdminEvents({ onCatalogUpdated, showToast }) {
+  adminCallbacks = {
+    onCatalogUpdated: onCatalogUpdated || (async () => {}),
+    showToast: showToast || (() => {})
+  };
+
   const tabBtns = document.querySelectorAll("[data-admin-tab]");
   for (const btn of tabBtns) {
     btn.addEventListener("click", () => {
-      currentAdminTab = btn.dataset.adminTab || "trips";
-      for (const b of tabBtns) {
-        b.classList.toggle("active", b === btn);
+      switchAdminTab(btn.dataset.adminTab || "trips");
+    });
+  }
+
+  const statCards = document.querySelectorAll("#adminStatsGrid .admin-stat-card");
+  for (const card of statCards) {
+    card.addEventListener("click", () => {
+      switchAdminTab(card.dataset.stat || "trips");
+    });
+  }
+
+  const searchInput = document.getElementById("adminSearchInput");
+  if (searchInput) {
+    searchInput.addEventListener("input", () => {
+      state.adminSearchQuery = searchInput.value;
+      const listCard = document.getElementById("adminListCard");
+      if (listCard && !state.adminData.errors[currentAdminTab] && state.adminData[currentAdminTab] !== null) {
+        renderCurrentListCard(listCard);
       }
-      renderAdminPanel({ onCatalogUpdated, showToast });
     });
   }
 }
 
-export async function renderAdminPanel({ onCatalogUpdated, showToast }) {
+function syncAdminNavigationUI() {
+  for (const btn of document.querySelectorAll("[data-admin-tab]")) {
+    btn.classList.toggle("active", btn.dataset.adminTab === currentAdminTab);
+  }
+  for (const card of document.querySelectorAll("#adminStatsGrid .admin-stat-card")) {
+    card.classList.toggle("active", card.dataset.stat === currentAdminTab);
+  }
+}
+
+function resetAdminSearch() {
+  state.adminSearchQuery = "";
+  const searchInput = document.getElementById("adminSearchInput");
+  if (searchInput) {
+    searchInput.value = "";
+  }
+}
+
+async function switchAdminTab(nextTab) {
+  currentAdminTab = nextTab;
+  resetAdminSearch();
+  syncAdminNavigationUI();
+
+  if (!isAdmin()) return;
+
+  const needsRetry =
+    Boolean(state.adminData.errors[currentAdminTab]) ||
+    state.adminData[currentAdminTab] === null;
+
+  if (needsRetry) {
+    await retrySingleAdminTab(currentAdminTab);
+    return;
+  }
+
+  renderActiveAdminTab();
+}
+
+export async function renderAdminPanel({ onCatalogUpdated, showToast } = {}) {
+  if (onCatalogUpdated || showToast) {
+    adminCallbacks = {
+      onCatalogUpdated: onCatalogUpdated || adminCallbacks.onCatalogUpdated,
+      showToast: showToast || adminCallbacks.showToast
+    };
+  }
+
   const denied = document.getElementById("adminDeniedState");
   const workspace = document.getElementById("adminWorkspace");
   const content = document.getElementById("adminContent");
@@ -30,42 +109,236 @@ export async function renderAdminPanel({ onCatalogUpdated, showToast }) {
 
   denied.classList.add("hidden");
   workspace.classList.remove("hidden");
-  clearNode(content);
+  resetAdminSearch();
+  syncAdminNavigationUI();
+  updateAdminStatsUI(true);
 
+  clearNode(content);
   const loadingBox = el("div", "status-panel");
   loadingBox.append(el("div", "spinner"), el("p", "", "Yönetim verileri yükleniyor..."));
   content.append(loadingBox);
 
-  try {
-    if (currentAdminTab === "trips") {
-      await renderTripsAdmin(content, { onCatalogUpdated, showToast });
-    } else if (currentAdminTab === "companies") {
-      await renderCompaniesAdmin(content, { onCatalogUpdated, showToast });
-    } else if (currentAdminTab === "cities") {
-      await renderCitiesAdmin(content, { onCatalogUpdated, showToast });
-    } else if (currentAdminTab === "orders") {
-      await renderAllOrdersAdmin(content);
+  await refreshAllAdminData();
+  updateAdminStatsUI(false);
+  renderActiveAdminTab();
+}
+
+async function refreshAllAdminData() {
+  const keys = ["trips", "companies", "cities", "orders"];
+  const results = await Promise.allSettled([
+    api.getAdminTrips(),
+    api.getCompanies("", true),
+    api.getCities(),
+    api.getAllOrders()
+  ]);
+
+  const errors = {};
+  keys.forEach((key, idx) => {
+    const res = results[idx];
+    if (res.status === "fulfilled") {
+      state.adminData[key] = res.value || [];
+    } else {
+      state.adminData[key] = null;
+      errors[key] = res.reason?.message || "Veriler yüklenemedi.";
     }
-  } catch (err) {
-    clearNode(content);
-    const errBox = el("div", "status-panel error");
-    errBox.append(el("p", "", err.message || "Veriler yüklenemedi."));
-    const retry = el("button", "btn btn-outline", "Tekrar Dene");
-    retry.type = "button";
-    retry.addEventListener("click", () => renderAdminPanel({ onCatalogUpdated, showToast }));
-    errBox.append(retry);
-    content.append(errBox);
+  });
+  state.adminData.errors = errors;
+}
+
+async function retrySingleAdminTab(tabKey) {
+  const content = document.getElementById("adminContent");
+  clearNode(content);
+  const loadingBox = el("div", "status-panel");
+  loadingBox.append(el("div", "spinner"), el("p", "", "Yönetim verileri yükleniyor..."));
+  content.append(loadingBox);
+
+  const keysToFetch = new Set([tabKey]);
+  if (tabKey === "trips") {
+    if (state.adminData.companies === null) keysToFetch.add("companies");
+    if (state.adminData.cities === null) keysToFetch.add("cities");
+  }
+
+  const keyList = Array.from(keysToFetch);
+  const results = await Promise.allSettled(keyList.map((k) => TAB_FETCHERS[k]()));
+
+  keyList.forEach((key, idx) => {
+    const res = results[idx];
+    if (res.status === "fulfilled") {
+      state.adminData[key] = res.value || [];
+      delete state.adminData.errors[key];
+    } else {
+      state.adminData[key] = null;
+      state.adminData.errors[key] = res.reason?.message || "Veriler yüklenemedi.";
+    }
+  });
+
+  updateAdminStatsUI(false);
+  renderActiveAdminTab();
+}
+
+function updateAdminStatsUI(isLoading = false) {
+  const cards = document.querySelectorAll("#adminStatsGrid .admin-stat-card");
+  for (const card of cards) {
+    const key = card.dataset.stat;
+    const valueNode = card.querySelector(".admin-stat-value");
+    const subNode = card.querySelector(".admin-stat-sub");
+    card.classList.toggle("active", key === currentAdminTab);
+
+    if (!valueNode || !subNode) continue;
+
+    if (isLoading) {
+      valueNode.textContent = "-";
+      subNode.textContent = "Yükleniyor";
+      continue;
+    }
+
+    const hasError = Boolean(state.adminData.errors[key]) || state.adminData[key] === null;
+    if (hasError) {
+      valueNode.textContent = "!";
+      subNode.textContent = "Yüklenemedi";
+      continue;
+    }
+
+    const items = state.adminData[key] || [];
+    valueNode.textContent = String(items.length);
+
+    if (key === "trips") {
+      const activeCount = items.filter((t) => t.isActive).length;
+      subNode.textContent = `${activeCount} aktif`;
+    } else if (key === "companies") {
+      const activeCount = items.filter((c) => c.isActive).length;
+      subNode.textContent = `${activeCount} aktif`;
+    } else if (key === "cities") {
+      subNode.textContent = "Kayıtlı il";
+    } else if (key === "orders") {
+      const confirmedCount = items.filter((o) => o.status === 1).length;
+      subNode.textContent = `${confirmedCount} onaylı`;
+    }
   }
 }
 
-async function renderTripsAdmin(container, { onCatalogUpdated, showToast }) {
-  const [trips, companies, cities] = await Promise.all([
-    api.getAdminTrips(),
-    api.getCompanies("", true),
-    api.getCities()
-  ]);
+function renderActiveAdminTab() {
+  const content = document.getElementById("adminContent");
+  clearNode(content);
 
-  clearNode(container);
+  const tabError = state.adminData.errors[currentAdminTab];
+  if (tabError || state.adminData[currentAdminTab] === null) {
+    const errBox = el("div", "status-panel error");
+    errBox.append(el("p", "", tabError || "Veriler yüklenemedi."));
+    const retryBtn = el("button", "btn btn-outline", "Tekrar Dene");
+    retryBtn.type = "button";
+    retryBtn.addEventListener("click", () => retrySingleAdminTab(currentAdminTab));
+    errBox.append(retryBtn);
+    content.append(errBox);
+    return;
+  }
+
+  if (currentAdminTab === "trips") {
+    renderTripsAdmin(content);
+  } else if (currentAdminTab === "companies") {
+    renderCompaniesAdmin(content);
+  } else if (currentAdminTab === "cities") {
+    renderCitiesAdmin(content);
+  } else if (currentAdminTab === "orders") {
+    renderAllOrdersAdmin(content);
+  }
+}
+
+function renderCurrentListCard(listCard) {
+  if (currentAdminTab === "trips") {
+    renderTripsListCard(listCard);
+  } else if (currentAdminTab === "companies") {
+    renderCompaniesListCard(listCard);
+  } else if (currentAdminTab === "cities") {
+    renderCitiesListCard(listCard);
+  } else if (currentAdminTab === "orders") {
+    renderOrdersListCard(listCard);
+  }
+}
+
+function filterTrips(trips, query) {
+  const q = normalizeSearchText(query);
+  if (!q) return trips;
+
+  return trips.filter((t) => {
+    const haystack = normalizeSearchText(
+      [
+        t.tripCode,
+        t.companyName,
+        t.transportModeName,
+        t.originCityName,
+        t.destinationCityName,
+        t.departureTerminal,
+        t.arrivalTerminal
+      ].join(" ")
+    );
+    return haystack.includes(q);
+  });
+}
+
+function filterCompanies(companies, query) {
+  const q = normalizeSearchText(query);
+  if (!q) return companies;
+
+  return companies.filter((c) => {
+    const haystack = normalizeSearchText(
+      [c.name, c.transportModeName, c.defaultCabinNote].join(" ")
+    );
+    return haystack.includes(q);
+  });
+}
+
+function filterCities(cities, query) {
+  const q = normalizeSearchText(query);
+  if (!q) return cities;
+
+  return cities.filter((c) => {
+    const haystack = normalizeSearchText([c.name, c.code].join(" "));
+    return haystack.includes(q);
+  });
+}
+
+function filterOrders(orders, query) {
+  const q = normalizeSearchText(query);
+  if (!q) return orders;
+
+  return orders.filter((o) => {
+    const itemsText = (o.items || [])
+      .map((i) => `${i.passengerName || ""} ${i.tripCode || ""} ${i.seatNumber || ""} ${i.companyName || ""}`)
+      .join(" ");
+    const haystack = normalizeSearchText(
+      [o.pnrCode, o.contactEmail, o.contactPhone, o.statusName, o.tripTypeName, itemsText].join(" ")
+    );
+    return haystack.includes(q);
+  });
+}
+
+function buildAdminCardRow(keyText, valueText) {
+  const row = el("div", "admin-card-row");
+  row.append(
+    el("span", "admin-card-key", keyText),
+    el("span", "admin-card-val", valueText)
+  );
+  return row;
+}
+
+async function handleAfterMutation() {
+  await refreshAllAdminData();
+  updateAdminStatsUI(false);
+  renderActiveAdminTab();
+  await adminCallbacks.onCatalogUpdated();
+}
+
+function mountAdminListAndForm(container, renderListFn, formCard) {
+  const listCard = el("div", "card-panel");
+  listCard.id = "adminListCard";
+  renderListFn(listCard);
+  container.append(listCard, formCard);
+}
+
+function renderTripsAdmin(container) {
+  const companies = state.adminData.companies || [];
+  const cities = state.adminData.cities || [];
 
   const formCard = el("div", "card-panel");
   formCard.append(el("h3", "", "Yeni Sefer Ekle"));
@@ -162,28 +435,81 @@ async function renderTripsAdmin(container, { onCatalogUpdated, showToast }) {
       };
 
       await api.createTrip(payload);
-      showToast("Yeni sefer ve koltuk haritası başarıyla oluşturuldu.", "success");
-      await onCatalogUpdated();
-      await renderTripsAdmin(container, { onCatalogUpdated, showToast });
+      adminCallbacks.showToast("Yeni sefer ve koltuk haritası başarıyla oluşturuldu.", "success");
+      await handleAfterMutation();
     } catch (err) {
-      showToast(err.message || "Sefer eklenemedi.", "error");
+      adminCallbacks.showToast(err.message || "Sefer eklenemedi.", "error");
     } finally {
       submitBtn.disabled = false;
     }
   });
 
   formCard.append(form);
-  container.append(formCard);
+  mountAdminListAndForm(container, renderTripsListCard, formCard);
+}
 
-  const listCard = el("div", "card-panel");
+function renderTripsListCard(listCard) {
+  clearNode(listCard);
+  const allTrips = state.adminData.trips || [];
+  const trips = filterTrips(allTrips, state.adminSearchQuery);
+
   listCard.append(el("h3", "", `Kayıtlı Seferler (${trips.length})`));
 
-  if (trips.length === 0) {
+  if (allTrips.length === 0) {
     listCard.append(el("p", "cabin-note", "Henüz kayıtlı sefer bulunmuyor."));
-    container.append(listCard);
     return;
   }
 
+  if (trips.length === 0) {
+    listCard.append(el("p", "cabin-note", "Arama kriterine uygun kayıt bulunamadı."));
+    return;
+  }
+
+  const createToggleAction = (trip) => {
+    const toggleBtn = el("button", "btn btn-outline btn-sm", trip.isActive ? "Pasife Al" : "Aktifleştir");
+    toggleBtn.type = "button";
+    toggleBtn.addEventListener("click", async () => {
+      try {
+        await api.updateTrip(trip.id, {
+          tripCode: trip.tripCode,
+          companyId: trip.companyId,
+          originCityId: trip.originCityId,
+          destinationCityId: trip.destinationCityId,
+          departureTerminal: trip.departureTerminal,
+          arrivalTerminal: trip.arrivalTerminal,
+          departureTimeUtc: trip.departureTimeUtc,
+          arrivalTimeUtc: trip.arrivalTimeUtc,
+          basePrice: trip.basePrice,
+          businessSurcharge: trip.businessSurcharge,
+          isActive: !trip.isActive
+        });
+        adminCallbacks.showToast("Sefer durumu güncellendi.", "success");
+        await handleAfterMutation();
+      } catch (err) {
+        adminCallbacks.showToast(err.message, "error");
+      }
+    });
+    return toggleBtn;
+  };
+
+  const createDeleteAction = (trip) => {
+    const delBtn = el("button", "btn btn-danger btn-sm", "Sil");
+    delBtn.type = "button";
+    delBtn.addEventListener("click", async () => {
+      if (!window.confirm(`${trip.tripCode} seferini silmek istediğinize emin misiniz?`)) return;
+      try {
+        await api.deleteTrip(trip.id);
+        adminCallbacks.showToast("Sefer silindi.", "success");
+        await handleAfterMutation();
+      } catch (err) {
+        adminCallbacks.showToast(err.message, "error");
+      }
+    });
+    return delBtn;
+  };
+
+  // Desktop Table View
+  const desktopView = el("div", "admin-desktop-view");
   const wrap = el("div", "table-wrap");
   const table = el("table");
   const thead = el("thead");
@@ -211,61 +537,48 @@ async function renderTripsAdmin(container, { onCatalogUpdated, showToast }) {
     const actionTd = el("td");
     actionTd.style.display = "flex";
     actionTd.style.gap = "6px";
-
-    const toggleBtn = el("button", "btn btn-outline btn-sm", trip.isActive ? "Pasife Al" : "Aktifleştir");
-    toggleBtn.type = "button";
-    toggleBtn.addEventListener("click", async () => {
-      try {
-        await api.updateTrip(trip.id, {
-          tripCode: trip.tripCode,
-          companyId: trip.companyId,
-          originCityId: trip.originCityId,
-          destinationCityId: trip.destinationCityId,
-          departureTerminal: trip.departureTerminal,
-          arrivalTerminal: trip.arrivalTerminal,
-          departureTimeUtc: trip.departureTimeUtc,
-          arrivalTimeUtc: trip.arrivalTimeUtc,
-          basePrice: trip.basePrice,
-          businessSurcharge: trip.businessSurcharge,
-          isActive: !trip.isActive
-        });
-        showToast("Sefer durumu güncellendi.", "success");
-        await onCatalogUpdated();
-        await renderTripsAdmin(container, { onCatalogUpdated, showToast });
-      } catch (err) {
-        showToast(err.message, "error");
-      }
-    });
-
-    const delBtn = el("button", "btn btn-danger btn-sm", "Sil");
-    delBtn.type = "button";
-    delBtn.addEventListener("click", async () => {
-      if (!window.confirm(`${trip.tripCode} seferini silmek istediğinize emin misiniz?`)) return;
-      try {
-        await api.deleteTrip(trip.id);
-        showToast("Sefer silindi.", "success");
-        await onCatalogUpdated();
-        await renderTripsAdmin(container, { onCatalogUpdated, showToast });
-      } catch (err) {
-        showToast(err.message, "error");
-      }
-    });
-
-    actionTd.append(toggleBtn, delBtn);
+    actionTd.append(createToggleAction(trip), createDeleteAction(trip));
     tr.append(actionTd);
     tbody.append(tr);
   }
 
   table.append(thead, tbody);
   wrap.append(table);
-  listCard.append(wrap);
-  container.append(listCard);
+  desktopView.append(wrap);
+
+  // Mobile Card View
+  const mobileView = el("div", "admin-mobile-view");
+  const cardsList = el("div", "admin-cards-list");
+
+  for (const trip of trips) {
+    const card = el("article", "admin-item-card");
+    const header = el("div", "admin-card-header");
+    header.append(
+      el("span", "admin-card-title", `${trip.tripCode} • ${trip.companyName}`),
+      el("span", `status-pill ${trip.isActive ? "confirmed" : "cancelled"}`, trip.isActive ? "Aktif" : "Pasif")
+    );
+
+    const meta = el("div", "admin-card-meta");
+    meta.append(
+      buildAdminCardRow("Tür", trip.transportModeName),
+      buildAdminCardRow("Güzergah", `${trip.originCityName} → ${trip.destinationCityName}`),
+      buildAdminCardRow("Kalkış", formatTrDateTime(trip.departureTimeUtc)),
+      buildAdminCardRow("Taban / Fark", `${formatPrice(trip.basePrice)} (+${formatPrice(trip.businessSurcharge)})`),
+      buildAdminCardRow("Koltuk", `${trip.availableSeats} / ${trip.totalSeats}`)
+    );
+
+    const actions = el("div", "admin-card-actions");
+    actions.append(createToggleAction(trip), createDeleteAction(trip));
+
+    card.append(header, meta, actions);
+    cardsList.append(card);
+  }
+
+  mobileView.append(cardsList);
+  listCard.append(desktopView, mobileView);
 }
 
-async function renderCompaniesAdmin(container, { onCatalogUpdated, showToast }) {
-  const companies = await api.getCompanies("", true);
-  clearNode(container);
-
+function renderCompaniesAdmin(container) {
   const formCard = el("div", "card-panel");
   formCard.append(el("h3", "", "Yeni Firma Ekle"));
 
@@ -299,28 +612,54 @@ async function renderCompaniesAdmin(container, { onCatalogUpdated, showToast }) 
         defaultCabinNote: noteField.input.value.trim(),
         isActive: true
       });
-      showToast("Yeni firma eklendi.", "success");
-      await onCatalogUpdated();
-      await renderCompaniesAdmin(container, { onCatalogUpdated, showToast });
+      adminCallbacks.showToast("Yeni firma eklendi.", "success");
+      await handleAfterMutation();
     } catch (err) {
-      showToast(err.message, "error");
+      adminCallbacks.showToast(err.message, "error");
     } finally {
       submitBtn.disabled = false;
     }
   });
 
   formCard.append(form);
-  container.append(formCard);
+  mountAdminListAndForm(container, renderCompaniesListCard, formCard);
+}
 
-  const listCard = el("div", "card-panel");
+function renderCompaniesListCard(listCard) {
+  clearNode(listCard);
+  const allCompanies = state.adminData.companies || [];
+  const companies = filterCompanies(allCompanies, state.adminSearchQuery);
+
   listCard.append(el("h3", "", `Firmalar (${companies.length})`));
 
-  if (companies.length === 0) {
+  if (allCompanies.length === 0) {
     listCard.append(el("p", "cabin-note", "Henüz kayıtlı firma bulunmuyor."));
-    container.append(listCard);
     return;
   }
 
+  if (companies.length === 0) {
+    listCard.append(el("p", "cabin-note", "Arama kriterine uygun kayıt bulunamadı."));
+    return;
+  }
+
+  const createDeleteBtn = (c) => {
+    const delBtn = el("button", "btn btn-danger btn-sm", "Sil");
+    delBtn.type = "button";
+    delBtn.addEventListener("click", async () => {
+      if (!window.confirm(`${c.name} firmasını silmek istediğinize emin misiniz?`)) return;
+      try {
+        await api.deleteCompany(c.id);
+        adminCallbacks.showToast("Firma silindi.", "success");
+        await handleAfterMutation();
+      } catch (err) {
+        adminCallbacks.showToast(err.message, "error");
+      }
+    });
+    return delBtn;
+  };
+
+  // Desktop Table View
+  const desktopView = el("div", "admin-desktop-view");
   const wrap = el("div", "table-wrap");
   const table = el("table");
   const thead = el("thead");
@@ -341,34 +680,45 @@ async function renderCompaniesAdmin(container, { onCatalogUpdated, showToast }) 
       el("td", "", c.defaultCabinNote || "-")
     );
     const tdAct = el("td");
-    const delBtn = el("button", "btn btn-danger btn-sm", "Sil");
-    delBtn.type = "button";
-    delBtn.addEventListener("click", async () => {
-      if (!window.confirm(`${c.name} firmasını silmek istediğinize emin misiniz?`)) return;
-      try {
-        await api.deleteCompany(c.id);
-        showToast("Firma silindi.", "success");
-        await onCatalogUpdated();
-        await renderCompaniesAdmin(container, { onCatalogUpdated, showToast });
-      } catch (err) {
-        showToast(err.message, "error");
-      }
-    });
-    tdAct.append(delBtn);
+    tdAct.append(createDeleteBtn(c));
     tr.append(tdAct);
     tbody.append(tr);
   }
 
   table.append(thead, tbody);
   wrap.append(table);
-  listCard.append(wrap);
-  container.append(listCard);
+  desktopView.append(wrap);
+
+  // Mobile Card View
+  const mobileView = el("div", "admin-mobile-view");
+  const cardsList = el("div", "admin-cards-list");
+
+  for (const c of companies) {
+    const card = el("article", "admin-item-card");
+    const header = el("div", "admin-card-header");
+    header.append(
+      el("span", "admin-card-title", c.name),
+      el("span", "mode-chip", c.transportModeName)
+    );
+
+    const meta = el("div", "admin-card-meta");
+    meta.append(
+      buildAdminCardRow("Durum", c.isActive ? "Aktif" : "Pasif"),
+      buildAdminCardRow("Açıklama", c.defaultCabinNote || "-")
+    );
+
+    const actions = el("div", "admin-card-actions");
+    actions.append(createDeleteBtn(c));
+
+    card.append(header, meta, actions);
+    cardsList.append(card);
+  }
+
+  mobileView.append(cardsList);
+  listCard.append(desktopView, mobileView);
 }
 
-async function renderCitiesAdmin(container, { onCatalogUpdated, showToast }) {
-  const cities = await api.getCities();
-  clearNode(container);
-
+function renderCitiesAdmin(container) {
   const formCard = el("div", "card-panel");
   formCard.append(el("h3", "", "Yeni Şehir Ekle"));
 
@@ -407,28 +757,63 @@ async function renderCitiesAdmin(container, { onCatalogUpdated, showToast }) {
         hasTrainStation: trainCb.input.checked,
         hasAirport: airCb.input.checked
       });
-      showToast("Yeni şehir eklendi.", "success");
-      await onCatalogUpdated();
-      await renderCitiesAdmin(container, { onCatalogUpdated, showToast });
+      adminCallbacks.showToast("Yeni şehir eklendi.", "success");
+      await handleAfterMutation();
     } catch (err) {
-      showToast(err.message, "error");
+      adminCallbacks.showToast(err.message, "error");
     } finally {
       submitBtn.disabled = false;
     }
   });
 
   formCard.append(form);
-  container.append(formCard);
+  mountAdminListAndForm(container, renderCitiesListCard, formCard);
+}
 
-  const listCard = el("div", "card-panel");
+function renderCitiesListCard(listCard) {
+  clearNode(listCard);
+  const allCities = state.adminData.cities || [];
+  const cities = filterCities(allCities, state.adminSearchQuery);
+
   listCard.append(el("h3", "", `Şehirler (${cities.length})`));
 
-  if (cities.length === 0) {
+  if (allCities.length === 0) {
     listCard.append(el("p", "cabin-note", "Henüz kayıtlı şehir bulunmuyor."));
-    container.append(listCard);
     return;
   }
 
+  if (cities.length === 0) {
+    listCard.append(el("p", "cabin-note", "Arama kriterine uygun kayıt bulunamadı."));
+    return;
+  }
+
+  const getCityTags = (city) =>
+    [
+      city.hasBusTerminal ? "Otogar" : null,
+      city.hasTrainStation ? "Gar" : null,
+      city.hasAirport ? "Havalimanı" : null
+    ]
+      .filter(Boolean)
+      .join(", ");
+
+  const createDeleteBtn = (city) => {
+    const delBtn = el("button", "btn btn-danger btn-sm", "Sil");
+    delBtn.type = "button";
+    delBtn.addEventListener("click", async () => {
+      if (!window.confirm(`${city.name} şehrini silmek istediğinize emin misiniz?`)) return;
+      try {
+        await api.deleteCity(city.id);
+        adminCallbacks.showToast("Şehir silindi.", "success");
+        await handleAfterMutation();
+      } catch (err) {
+        adminCallbacks.showToast(err.message, "error");
+      }
+    });
+    return delBtn;
+  };
+
+  // Desktop Table View
+  const desktopView = el("div", "admin-desktop-view");
   const wrap = el("div", "table-wrap");
   const table = el("table");
   const thead = el("thead");
@@ -443,71 +828,92 @@ async function renderCitiesAdmin(container, { onCatalogUpdated, showToast }) {
 
   for (const city of cities) {
     const tr = el("tr");
-    const tags = [
-      city.hasBusTerminal ? "Otogar" : null,
-      city.hasTrainStation ? "Gar" : null,
-      city.hasAirport ? "Havalimanı" : null
-    ].filter(Boolean).join(", ");
-
-    tr.append(el("td", "", city.name), el("td", "", city.code), el("td", "", tags));
+    tr.append(el("td", "", city.name), el("td", "", city.code), el("td", "", getCityTags(city) || "-"));
     const tdAct = el("td");
-    const delBtn = el("button", "btn btn-danger btn-sm", "Sil");
-    delBtn.type = "button";
-    delBtn.addEventListener("click", async () => {
-      if (!window.confirm(`${city.name} şehrini silmek istediğinize emin misiniz?`)) return;
-      try {
-        await api.deleteCity(city.id);
-        showToast("Şehir silindi.", "success");
-        await onCatalogUpdated();
-        await renderCitiesAdmin(container, { onCatalogUpdated, showToast });
-      } catch (err) {
-        showToast(err.message, "error");
-      }
-    });
-    tdAct.append(delBtn);
+    tdAct.append(createDeleteBtn(city));
     tr.append(tdAct);
     tbody.append(tr);
   }
 
   table.append(thead, tbody);
   wrap.append(table);
-  listCard.append(wrap);
+  desktopView.append(wrap);
+
+  // Mobile Card View
+  const mobileView = el("div", "admin-mobile-view");
+  const cardsList = el("div", "admin-cards-list");
+
+  for (const city of cities) {
+    const card = el("article", "admin-item-card");
+    const header = el("div", "admin-card-header");
+    header.append(
+      el("span", "admin-card-title", city.name),
+      el("span", "mode-chip", city.code)
+    );
+
+    const meta = el("div", "admin-card-meta");
+    meta.append(buildAdminCardRow("Altyapı", getCityTags(city) || "-"));
+
+    const actions = el("div", "admin-card-actions");
+    actions.append(createDeleteBtn(city));
+
+    card.append(header, meta, actions);
+    cardsList.append(card);
+  }
+
+  mobileView.append(cardsList);
+  listCard.append(desktopView, mobileView);
+}
+
+function renderAllOrdersAdmin(container) {
+  const listCard = el("div", "card-panel");
+  listCard.id = "adminListCard";
+  renderOrdersListCard(listCard);
   container.append(listCard);
 }
 
-async function renderAllOrdersAdmin(container) {
-  const orders = await api.getAllOrders();
-  clearNode(container);
+function renderOrdersListCard(listCard) {
+  clearNode(listCard);
+  const allOrders = state.adminData.orders || [];
+  const orders = filterOrders(allOrders, state.adminSearchQuery);
 
-  const listCard = el("div", "card-panel");
   listCard.append(el("h3", "", `Tüm PNR Bilet Siparişleri (${orders.length})`));
 
-  if (orders.length === 0) {
+  if (allOrders.length === 0) {
     listCard.append(el("p", "cabin-note", "Sistemde henüz bilet siparişi bulunmuyor."));
-    container.append(listCard);
     return;
   }
 
+  if (orders.length === 0) {
+    listCard.append(el("p", "cabin-note", "Arama kriterine uygun kayıt bulunamadı."));
+    return;
+  }
+
+  const getSeatSummary = (order) =>
+    (order.items || [])
+      .map((i) => `${i.tripCode}:${i.seatNumber} (${i.passengerName})`)
+      .join(" | ");
+
+  // Desktop Table View
+  const desktopView = el("div", "admin-desktop-view");
   const wrap = el("div", "table-wrap");
   const table = el("table");
   const thead = el("thead");
   const hr = el("tr");
   for (const h of ["PNR", "Tip", "Yolcular / Koltuklar", "İletişim", "Tutar", "Durum", "Tarih"]) {
-    hr.append(el("th", "", h));
+    const th = el("th", "", h);
+    th.scope = "col";
+    hr.append(th);
   }
   thead.append(hr);
   const tbody = el("tbody");
 
   for (const order of orders) {
     const tr = el("tr");
-    const seatSummary = order.items
-      .map((i) => `${i.tripCode}:${i.seatNumber} (${i.passengerName})`)
-      .join(" | ");
-
     tr.append(
       el("td", "", order.pnrCode),
       el("td", "", order.tripTypeName),
-      el("td", "", seatSummary),
+      el("td", "", getSeatSummary(order)),
       el("td", "", order.contactEmail),
       el("td", "", formatPrice(order.totalAmount)),
       el("td", "", order.statusName),
@@ -518,8 +924,39 @@ async function renderAllOrdersAdmin(container) {
 
   table.append(thead, tbody);
   wrap.append(table);
-  listCard.append(wrap);
-  container.append(listCard);
+  desktopView.append(wrap);
+
+  // Mobile Card View
+  const mobileView = el("div", "admin-mobile-view");
+  const cardsList = el("div", "admin-cards-list");
+
+  for (const order of orders) {
+    const card = el("article", "admin-item-card");
+    const isConfirmed = order.status === 1;
+    const header = el("div", "admin-card-header");
+    header.append(
+      el("span", "admin-card-title", `PNR: ${order.pnrCode}`),
+      el("span", `status-pill ${isConfirmed ? "confirmed" : "cancelled"}`, order.statusName)
+    );
+
+    const meta = el("div", "admin-card-meta");
+    meta.append(
+      buildAdminCardRow("Tip", order.tripTypeName),
+      buildAdminCardRow("Yolcular", getSeatSummary(order) || "-"),
+      buildAdminCardRow(
+        "İletişim",
+        order.contactPhone ? `${order.contactEmail} / ${order.contactPhone}` : order.contactEmail
+      ),
+      buildAdminCardRow("Tutar", formatPrice(order.totalAmount)),
+      buildAdminCardRow("Tarih", formatTrDateTime(order.orderDateUtc))
+    );
+
+    card.append(header, meta);
+    cardsList.append(card);
+  }
+
+  mobileView.append(cardsList);
+  listCard.append(desktopView, mobileView);
 }
 
 function buildInputField(id, labelText, type, placeholder, required) {
@@ -551,7 +988,7 @@ function buildSelectField(id, labelText, options) {
 }
 
 function buildCheckbox(id, labelText, checked) {
-  const wrapper = el("label");
+  const wrapper = el("label", "admin-checkbox-label");
   wrapper.style.display = "inline-flex";
   wrapper.style.alignItems = "center";
   wrapper.style.gap = "5px";

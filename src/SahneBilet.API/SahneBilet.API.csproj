@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\SahneBilet.Application\SahneBilet.Application.csproj" />
     <ProjectReference Include="..\SahneBilet.Infrastructure\SahneBilet.Infrastructure.csproj" />
+    <ProjectReference Include="..\SahneBilet.Migrations.Postgres\SahneBilet.Migrations.Postgres.csproj" />
   </ItemGroup>
 
   <ItemGroup>

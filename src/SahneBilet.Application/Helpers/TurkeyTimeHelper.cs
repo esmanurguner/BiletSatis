@@ -12,16 +12,23 @@ public static class TurkeyTimeHelper
         var startLocal = localDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
         var endLocal = localDate.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
 
-        var startUtc = TimeZoneInfo.ConvertTimeToUtc(startLocal, TurkeyTimeZone);
-        var endUtc = TimeZoneInfo.ConvertTimeToUtc(endLocal, TurkeyTimeZone);
+        var startUtc = DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeToUtc(startLocal, TurkeyTimeZone), DateTimeKind.Utc);
+        var endUtc = DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeToUtc(endLocal, TurkeyTimeZone), DateTimeKind.Utc);
         return (startUtc, endUtc);
     }
 
     public static DateTime ToUtc(DateOnly localDate, TimeOnly localTime)
     {
         var local = localDate.ToDateTime(localTime, DateTimeKind.Unspecified);
-        return TimeZoneInfo.ConvertTimeToUtc(local, TurkeyTimeZone);
+        return DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeToUtc(local, TurkeyTimeZone), DateTimeKind.Utc);
     }
+
+    public static DateTime EnsureUtc(DateTime value) => value.Kind switch
+    {
+        DateTimeKind.Utc => value,
+        DateTimeKind.Local => value.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+    };
 
     public static DateOnly GetCurrentTurkeyDate(TimeProvider timeProvider)
     {

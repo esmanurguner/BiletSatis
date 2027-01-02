@@ -293,6 +293,14 @@ public sealed class DatabaseSeeder
         AddIfNew("VF-908", TransportMode.Flight, "AJet", "ANK", "ADA", "Esenboğa (ESB)", "Çukurova Havalimanı (ADA)", tomorrow, new(13, 15), TimeSpan.FromMinutes(65), 1820m, 850m, SeatLayoutType.Flight3Plus3, Array.Empty<string>());
         AddIfNew("REG-909", TransportMode.Train, "TCDD Bölgesel", "IZM", "DNZ", "Basmane Garı", "Denizli Garı", tomorrow, new(10, 15), TimeSpan.FromMinutes(280), 260m, 0m, SeatLayoutType.Train2Plus2, Array.Empty<string>());
 
+        // Bugün ve yarın: Kocaeli ↔ Çankırı örnek otobüs seferleri
+        AddIfNew("EFE-711", TransportMode.Bus, "Efe Tur", "KCL", "CKR", "İzmit Otogarı", "Çankırı Otogarı", baseDate, new(18, 0), TimeSpan.FromMinutes(280), 650m, 100m, SeatLayoutType.Bus2Plus1, new[] { "1A", "2B" });
+        AddIfNew("KML-R711", TransportMode.Bus, "Kamil Koç", "CKR", "KCL", "Çankırı Otogarı", "İzmit Otogarı", baseDate, new(20, 30), TimeSpan.FromMinutes(285), 670m, 100m, SeatLayoutType.Bus2Plus1, new[] { "1A" });
+        AddIfNew("EFE-712", TransportMode.Bus, "Efe Tur", "KCL", "CKR", "İzmit Otogarı", "Çankırı Otogarı", tomorrow, new(9, 30), TimeSpan.FromMinutes(270), 640m, 100m, SeatLayoutType.Bus2Plus1, new[] { "1A", "3C" });
+        AddIfNew("KML-713", TransportMode.Bus, "Kamil Koç", "KCL", "CKR", "İzmit Otogarı", "Çankırı Otogarı", tomorrow, new(14, 15), TimeSpan.FromMinutes(285), 680m, 110m, SeatLayoutType.Bus2Plus1, new[] { "2B" });
+        AddIfNew("EFE-R712", TransportMode.Bus, "Efe Tur", "CKR", "KCL", "Çankırı Otogarı", "İzmit Otogarı", tomorrow, new(16, 30), TimeSpan.FromMinutes(275), 640m, 100m, SeatLayoutType.Bus2Plus1, new[] { "1B" });
+        AddIfNew("MTR-R713", TransportMode.Bus, "Metro Turizm", "CKR", "KCL", "Çankırı Otogarı", "İzmit Otogarı", tomorrow, new(19, 0), TimeSpan.FromMinutes(300), 590m, 0m, SeatLayoutType.Bus2Plus2, Array.Empty<string>());
+
         if (candidates.Count > 0)
         {
             await _context.Trips.AddRangeAsync(candidates, cancellationToken);

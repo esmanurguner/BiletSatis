@@ -1,6 +1,7 @@
 using FluentValidation;
 using SahneBilet.Application.DTOs.TicketOrders;
 using SahneBilet.Application.DTOs.Trips;
+using SahneBilet.Application.Helpers;
 using SahneBilet.Domain.Enums;
 
 namespace SahneBilet.Application.Validators;
@@ -32,7 +33,7 @@ public sealed class CreateTripRequestValidator : AbstractValidator<CreateTripReq
             .MaximumLength(120);
 
         RuleFor(x => x.DepartureTimeUtc)
-            .Must(dt => dt.ToUniversalTime() > timeProvider.GetUtcNow().UtcDateTime)
+            .Must(dt => TurkeyTimeHelper.EnsureUtc(dt) > timeProvider.GetUtcNow().UtcDateTime)
             .WithMessage("Yeni seferin kalkış zamanı gelecekte olmalıdır.");
 
         RuleFor(x => x.ArrivalTimeUtc)

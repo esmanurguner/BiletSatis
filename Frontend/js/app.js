@@ -10,21 +10,26 @@ import {
 import {
   el,
   clearNode,
+  parseUtcDate,
   formatPrice,
   formatTrTime,
   formatTrDate,
   formatTrDateTime,
   formatDuration,
+  getTodayDateString,
   getTomorrowDateString,
   addDaysToDateString
 } from "./formatters.js";
 import { renderSeatGrid } from "./seatMap.js";
-import { initAdminEvents, renderAdminPanel } from "./admin.js";
+import { initAdminEvents, renderAdminPanel } from "./admin.js?v=6";
 import { createCityPicker } from "./cityPicker.js";
+import { createCompanyPicker } from "./companyPicker.js";
 
 let pendingAfterAuth = null;
 let originPicker = null;
 let destinationPicker = null;
+let companyPicker = null;
+let returnDateManuallyEdited = false;
 
 document.addEventListener("DOMContentLoaded", async () => {
   loadAuthFromStorage();
@@ -42,10 +47,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   const tomorrow = getTomorrowDateString();
+  const defaultReturn = addDaysToDateString(tomorrow, 1);
   document.getElementById("departureDateInput").value = tomorrow;
-  document.getElementById("returnDateInput").value = addDaysToDateString(tomorrow, 2);
+  document.getElementById("returnDateInput").value = defaultReturn;
   state.searchParams.departureDate = tomorrow;
-  state.searchParams.returnDate = addDaysToDateString(tomorrow, 2);
+  state.searchParams.returnDate = defaultReturn;
+  syncQuickDateButtons(tomorrow);
 
   await verifyExistingSession();
   await loadCatalogOptions();
@@ -138,6 +145,49 @@ function switchView(viewName) {
   }
 }
 
+function getAllCompaniesLabel(modeValue) {
+  return "Tüm Firmalar";
+}
+
+function getCompanyPickerTitle(modeValue) {
+  const mode = Number(modeValue || 1);
+  const titles = {
+    1: "Otobüs Firması Seç",
+    2: "Tren İşletmecisi Seç",
+    3: "Havayolu Firması Seç"
+  };
+  return titles[mode] || "Firma Seç";
+}
+
+function syncQuickDateButtons(dateValue) {
+  const todayBtn = document.getElementById("depTodayBtn");
+  const tomorrowBtn = document.getElementById("depTomorrowBtn");
+  if (!todayBtn || !tomorrowBtn) return;
+
+  const today = getTodayDateString();
+  const tomorrow = getTomorrowDateString();
+  todayBtn.classList.toggle("active", Boolean(dateValue) && dateValue === today);
+  tomorrowBtn.classList.toggle("active", Boolean(dateValue) && dateValue === tomorrow);
+}
+
+function syncReturnDateWithDeparture(depDate, { forceDefault = false } = {}) {
+  const returnInput = document.getElementById("returnDateInput");
+  if (!returnInput || !depDate) return;
+
+  const currentReturn = returnInput.value;
+  const shouldSetPlusOne =
+    !currentReturn ||
+    currentReturn < depDate ||
+    (forceDefault && !returnDateManuallyEdited) ||
+    (!returnDateManuallyEdited && state.searchParams.tripType === "2");
+
+  if (shouldSetPlusOne) {
+    const nextDay = addDaysToDateString(depDate, 1);
+    returnInput.value = nextDay;
+    state.searchParams.returnDate = nextDay;
+  }
+}
+
 function setupSearchControls() {
   originPicker = createCityPicker({
     rootId: "originCityPicker",
@@ -146,7 +196,9 @@ function setupSearchControls() {
     searchInputId: "originCitySearchInput",
     listId: "originCityList",
     hiddenInputId: "originCitySelect",
-    allOptionLabel: "Tüm Kalkış Şehirleri",
+    closeBtnId: "originCityCloseBtn",
+    backdropId: "pickerBackdrop",
+    allOptionLabel: "Tüm İller",
     onChange: (val) => {
       state.searchParams.originCityId = val;
     }
@@ -159,9 +211,28 @@ function setupSearchControls() {
     searchInputId: "destinationCitySearchInput",
     listId: "destinationCityList",
     hiddenInputId: "destinationCitySelect",
-    allOptionLabel: "Tüm Varış Şehirleri",
+    closeBtnId: "destinationCityCloseBtn",
+    backdropId: "pickerBackdrop",
+    allOptionLabel: "Tüm İller",
     onChange: (val) => {
       state.searchParams.destinationCityId = val;
+    }
+  });
+
+  companyPicker = createCompanyPicker({
+    rootId: "companyPicker",
+    triggerId: "companyFilterTrigger",
+    popoverId: "companyFilterPopover",
+    searchInputId: "companyFilterSearchInput",
+    listId: "companyFilterList",
+    hiddenInputId: "companyFilterValue",
+    closeBtnId: "companyPickerCloseBtn",
+    backdropId: "pickerBackdrop",
+    allOptionLabel: getAllCompaniesLabel(state.searchParams.transportMode),
+    onChange: (val) => {
+      state.searchParams.companyId = val;
+      resetRoundTripSelections();
+      executeSearch();
     }
   });
 
@@ -171,6 +242,9 @@ function setupSearchControls() {
       state.searchParams.transportMode = btn.dataset.mode || "1";
       state.searchParams.companyId = "";
       for (const b of modeBtns) b.classList.toggle("active", b === btn);
+      if (companyPicker) {
+        companyPicker.setValue("");
+      }
       populateCompanyFilter();
       resetRoundTripSelections();
       executeSearch();
@@ -184,10 +258,51 @@ function setupSearchControls() {
       state.searchParams.tripType = btn.dataset.tripType || "1";
       for (const b of tripTypeBtns) b.classList.toggle("active", b === btn);
       returnField.classList.toggle("hidden", state.searchParams.tripType !== "2");
+      if (state.searchParams.tripType === "2") {
+        syncReturnDateWithDeparture(document.getElementById("departureDateInput").value, { forceDefault: true });
+      }
       resetRoundTripSelections();
       executeSearch();
     });
   }
+
+  const depInput = document.getElementById("departureDateInput");
+  const handleDepDateManualChange = () => {
+    const val = depInput.value;
+    state.searchParams.departureDate = val;
+    syncQuickDateButtons(val);
+    syncReturnDateWithDeparture(val);
+  };
+  depInput.addEventListener("input", handleDepDateManualChange);
+  depInput.addEventListener("change", handleDepDateManualChange);
+
+  const retInput = document.getElementById("returnDateInput");
+  const handleReturnDateChange = () => {
+    returnDateManuallyEdited = true;
+    state.searchParams.returnDate = retInput.value;
+  };
+  retInput.addEventListener("input", handleReturnDateChange);
+  retInput.addEventListener("change", handleReturnDateChange);
+
+  document.getElementById("depTodayBtn").addEventListener("click", () => {
+    const today = getTodayDateString();
+    depInput.value = today;
+    state.searchParams.departureDate = today;
+    syncQuickDateButtons(today);
+    syncReturnDateWithDeparture(today);
+    resetRoundTripSelections();
+    executeSearch();
+  });
+
+  document.getElementById("depTomorrowBtn").addEventListener("click", () => {
+    const tomorrow = getTomorrowDateString();
+    depInput.value = tomorrow;
+    state.searchParams.departureDate = tomorrow;
+    syncQuickDateButtons(tomorrow);
+    syncReturnDateWithDeparture(tomorrow);
+    resetRoundTripSelections();
+    executeSearch();
+  });
 
   document.getElementById("swapCitiesBtn").addEventListener("click", () => {
     const temp = originPicker.getValue();
@@ -205,11 +320,9 @@ function setupSearchControls() {
 
   document.getElementById("resetFiltersBtn").addEventListener("click", () => clearAndShowAllTrips());
   document.getElementById("clearEmptyBtn").addEventListener("click", () => clearAndShowAllTrips());
+  document.getElementById("emptyPrevDayBtn").addEventListener("click", () => stepSearchDate("outbound", -1));
+  document.getElementById("emptyNextDayBtn").addEventListener("click", () => stepSearchDate("outbound", 1));
   document.getElementById("retrySearchBtn").addEventListener("click", () => executeSearch());
-  document.getElementById("companyFilterSelect").addEventListener("change", () => {
-    syncSearchParamsFromInputs();
-    executeSearch();
-  });
   document.getElementById("sortBySelect").addEventListener("change", () => {
     syncSearchParamsFromInputs();
     executeSearch();
@@ -217,11 +330,15 @@ function setupSearchControls() {
 }
 
 function clearAndShowAllTrips() {
+  returnDateManuallyEdited = false;
   originPicker.setValue("");
   destinationPicker.setValue("");
   document.getElementById("departureDateInput").value = "";
   document.getElementById("returnDateInput").value = "";
-  document.getElementById("companyFilterSelect").value = "";
+  syncQuickDateButtons("");
+  if (companyPicker) {
+    companyPicker.setValue("");
+  }
   state.searchParams.originCityId = "";
   state.searchParams.destinationCityId = "";
   state.searchParams.departureDate = "";
@@ -236,7 +353,7 @@ function syncSearchParamsFromInputs() {
   state.searchParams.destinationCityId = destinationPicker ? destinationPicker.getValue() : "";
   state.searchParams.departureDate = document.getElementById("departureDateInput").value;
   state.searchParams.returnDate = document.getElementById("returnDateInput").value;
-  state.searchParams.companyId = document.getElementById("companyFilterSelect").value;
+  state.searchParams.companyId = companyPicker ? companyPicker.getValue() : "";
   state.searchParams.sortBy = document.getElementById("sortBySelect").value;
 }
 
@@ -282,38 +399,93 @@ function populateCitySelects() {
 }
 
 function populateCompanyFilter() {
-  const select = document.getElementById("companyFilterSelect");
-  const prev = select.value;
-  clearNode(select);
+  if (!companyPicker) return;
 
   const mode = Number(state.searchParams.transportMode || 1);
-  const allLabels = {
-    1: "Tüm Otobüs Firmaları",
-    2: "Tüm Tren İşletmecileri",
-    3: "Tüm Havayolu Firmaları"
-  };
-
-  const allOpt = el("option", "", allLabels[mode] || "Tüm Firmalar");
-  allOpt.value = "";
-  select.append(allOpt);
+  const allLabel = getAllCompaniesLabel(mode);
+  const sheetTitle = document.getElementById("companyPickerSheetTitle");
+  if (sheetTitle) {
+    sheetTitle.textContent = getCompanyPickerTitle(mode);
+  }
+  const prev = state.searchParams.companyId || companyPicker.getValue();
 
   const filtered = state.companies
     .filter((c) => Number(c.transportMode) === mode)
     .slice()
     .sort((a, b) => a.name.localeCompare(b.name, "tr-TR"));
 
-  for (const c of filtered) {
-    const opt = el("option", "", c.name);
-    opt.value = String(c.id);
-    select.append(opt);
-  }
+  companyPicker.setCompanies(filtered, allLabel);
 
-  if (Array.from(select.options).some((o) => o.value === prev)) {
-    select.value = prev;
+  if (prev && filtered.some((c) => String(c.id) === String(prev))) {
+    companyPicker.setValue(String(prev));
+    state.searchParams.companyId = String(prev);
   } else {
-    select.value = "";
+    companyPicker.setValue("");
     state.searchParams.companyId = "";
   }
+}
+
+function canStepBackward(direction, currentDate) {
+  if (!currentDate) return false;
+  const prevDate = addDaysToDateString(currentDate, -1);
+  if (!prevDate) return false;
+  const today = getTodayDateString();
+  if (direction === "return") {
+    const depDate = state.searchParams.departureDate || document.getElementById("departureDateInput").value;
+    const minDate = depDate && depDate >= today ? depDate : today;
+    return prevDate >= minDate;
+  }
+  return prevDate >= today;
+}
+
+function stepSearchDate(direction, deltaDays) {
+  const isReturn = direction === "return";
+  const input = document.getElementById(isReturn ? "returnDateInput" : "departureDateInput");
+  const fallbackBase = isReturn
+    ? (state.searchParams.departureDate || getTodayDateString())
+    : getTodayDateString();
+  const base = input?.value || fallbackBase;
+  const nextDate = addDaysToDateString(base, deltaDays);
+  if (!nextDate) return;
+
+  if (isReturn) {
+    returnDateManuallyEdited = true;
+    input.value = nextDate;
+    state.searchParams.returnDate = nextDate;
+    state.selectedReturn = null;
+  } else {
+    input.value = nextDate;
+    state.searchParams.departureDate = nextDate;
+    syncQuickDateButtons(nextDate);
+    syncReturnDateWithDeparture(nextDate);
+    resetRoundTripSelections();
+  }
+
+  executeSearch();
+}
+
+function createEmptyDateActionsRow(direction, currentDate) {
+  const row = el("div", "empty-date-actions");
+  const prevBtn = el("button", "btn btn-outline btn-sm", "Önceki Gün");
+  prevBtn.type = "button";
+  prevBtn.disabled = !canStepBackward(direction, currentDate);
+  prevBtn.addEventListener("click", () => stepSearchDate(direction, -1));
+
+  const nextBtn = el("button", "btn btn-outline btn-sm", "Sonraki Gün");
+  nextBtn.type = "button";
+  nextBtn.addEventListener("click", () => stepSearchDate(direction, 1));
+
+  row.append(prevBtn, nextBtn);
+  return row;
+}
+
+function buildInlineEmptyBox(message, direction, currentDate) {
+  const box = el("div", "status-panel empty-inline-panel");
+  box.append(el("p", "", message));
+  if (currentDate) {
+    box.append(createEmptyDateActionsRow(direction, currentDate));
+  }
+  return box;
 }
 
 function setSearchState(status, errorMessage = "") {
@@ -321,6 +493,18 @@ function setSearchState(status, errorMessage = "") {
   document.getElementById("searchErrorState").classList.toggle("hidden", status !== "error");
   document.getElementById("searchEmptyState").classList.toggle("hidden", status !== "empty");
   document.getElementById("searchSuccessState").classList.toggle("hidden", status !== "success");
+
+  if (status === "empty") {
+    const depDate = state.searchParams.departureDate || document.getElementById("departureDateInput").value;
+    const actionsRow = document.getElementById("emptyDateActions");
+    const prevBtn = document.getElementById("emptyPrevDayBtn");
+    if (actionsRow) {
+      actionsRow.classList.toggle("hidden", !depDate);
+    }
+    if (prevBtn) {
+      prevBtn.disabled = !canStepBackward("outbound", depDate);
+    }
+  }
 
   if (status === "error") {
     document.getElementById("searchErrorText").textContent = errorMessage;
@@ -350,6 +534,27 @@ async function executeSearch() {
   }
 }
 
+function computeTripHighlights(trips) {
+  if (!Array.isArray(trips) || trips.length === 0) {
+    return { cheapestIds: new Set(), fastestIds: new Set() };
+  }
+
+  const available = trips.filter((t) => Number(t.availableSeats) > 0);
+  const pool = available.length > 0 ? available : trips;
+
+  const minPrice = Math.min(...pool.map((t) => Number(t.basePrice)));
+  const minDuration = Math.min(...pool.map((t) => Number(t.durationMinutes)));
+
+  const cheapestIds = new Set(
+    pool.filter((t) => Number(t.basePrice) === minPrice).map((t) => t.id)
+  );
+  const fastestIds = new Set(
+    pool.filter((t) => Number(t.durationMinutes) === minDuration).map((t) => t.id)
+  );
+
+  return { cheapestIds, fastestIds };
+}
+
 function renderTripResults(result) {
   const outboundList = document.getElementById("outboundTripList");
   const returnGroup = document.getElementById("returnGroup");
@@ -363,20 +568,26 @@ function renderTripResults(result) {
   countLabel.textContent = `${totalCount} sefer listelendi`;
 
   if (result.outboundTrips.length === 0) {
-    outboundList.append(el("p", "cabin-note", "Seçili gidiş tarihinde uygun sefer bulunamadı."));
+    outboundList.append(
+      buildInlineEmptyBox("Seçili gidiş tarihinde uygun sefer bulunamadı.", "outbound", state.searchParams.departureDate)
+    );
   } else {
+    const outboundHighlights = computeTripHighlights(result.outboundTrips);
     for (const trip of result.outboundTrips) {
-      outboundList.append(buildTripCard(trip, "outbound", result.isRoundTrip));
+      outboundList.append(buildTripCard(trip, "outbound", result.isRoundTrip, outboundHighlights));
     }
   }
 
   if (result.isRoundTrip) {
     returnGroup.classList.remove("hidden");
     if (result.returnTrips.length === 0) {
-      returnList.append(el("p", "cabin-note", "Seçili dönüş tarihinde uygun sefer bulunamadı."));
+      returnList.append(
+        buildInlineEmptyBox("Seçili dönüş tarihinde uygun sefer bulunamadı.", "return", state.searchParams.returnDate)
+      );
     } else {
+      const returnHighlights = computeTripHighlights(result.returnTrips);
       for (const trip of result.returnTrips) {
-        returnList.append(buildTripCard(trip, "return", true));
+        returnList.append(buildTripCard(trip, "return", true, returnHighlights));
       }
     }
   } else {
@@ -386,7 +597,7 @@ function renderTripResults(result) {
   updateRoundTripCartBar();
 }
 
-function buildTripCard(trip, direction, isRoundTrip) {
+function buildTripCard(trip, direction, isRoundTrip, highlights = { cheapestIds: new Set(), fastestIds: new Set() }) {
   const isSelected =
     (direction === "outbound" && state.selectedOutbound?.trip.id === trip.id) ||
     (direction === "return" && state.selectedReturn?.trip.id === trip.id);
@@ -401,9 +612,25 @@ function buildTripCard(trip, direction, isRoundTrip) {
   const modeChip = el("span", "mode-chip", `${trip.transportModeName} • ${trip.tripCode}`);
   compRow.append(badge, modeChip);
 
+  const isCheapest = highlights.cheapestIds.has(trip.id);
+  const isFastest = highlights.fastestIds.has(trip.id);
+
   const layoutNote = el("p", "cabin-note", `${trip.seatLayoutName} — ${trip.cabinNote || "Konforlu Yolculuk"}`);
   const dateNote = el("p", "cabin-note", `Tarih: ${formatTrDate(trip.departureTimeUtc)}`);
-  compCol.append(compRow, layoutNote, dateNote);
+  compCol.append(compRow);
+
+  if (isCheapest || isFastest) {
+    const badgesRow = el("div", "trip-badges-row");
+    if (isCheapest) {
+      badgesRow.append(el("span", "trip-highlight-badge cheapest", "En Ucuz"));
+    }
+    if (isFastest) {
+      badgesRow.append(el("span", "trip-highlight-badge fastest", "En Hızlı"));
+    }
+    compCol.append(badgesRow);
+  }
+
+  compCol.append(layoutNote, dateNote);
 
   // Center: Timeline
   const timeline = el("div", "trip-timeline");
@@ -416,11 +643,15 @@ function buildTripCard(trip, direction, isRoundTrip) {
   );
 
   const durBox = el("div", "duration-box");
-  durBox.append(
-    el("span", "", formatDuration(trip.durationMinutes)),
-    el("span", "duration-line"),
-    el("span", "", "Direkt")
+  const routeTrack = el("div", "route-track");
+  routeTrack.append(
+    el("span", "route-dot start"),
+    el("span", "route-line-bar"),
+    el("span", "route-pill", formatDuration(trip.durationMinutes)),
+    el("span", "route-line-bar"),
+    el("span", "route-dot end")
   );
+  durBox.append(routeTrack, el("span", "route-sublabel", "Direkt"));
 
   const arrPoint = el("div", "time-point end");
   arrPoint.append(
@@ -492,6 +723,135 @@ function updateRoundTripCartBar() {
   checkoutBtn.disabled = !(state.selectedOutbound && state.selectedReturn);
 }
 
+function showModalAlert(elementId, message, type = "error") {
+  const box = document.getElementById(elementId);
+  if (!box) return;
+  box.textContent = message;
+  box.className = `toast ${type} modal-inline-alert`;
+  box.classList.remove("hidden");
+}
+
+function clearModalAlert(elementId) {
+  const box = document.getElementById(elementId);
+  if (!box) return;
+  box.textContent = "";
+  box.className = "toast hidden modal-inline-alert";
+}
+
+function clearInvalidInputs(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  for (const input of container.querySelectorAll(".input-invalid")) {
+    input.classList.remove("input-invalid");
+  }
+}
+
+function focusInvalidField(inputNode) {
+  if (!inputNode) return;
+  inputNode.classList.add("input-invalid");
+  inputNode.scrollIntoView({ block: "nearest" });
+  inputNode.focus();
+}
+
+function syncSeatSummaryControls(seatsMap) {
+  const clearBtn = document.getElementById("clearSeatSelectionBtn");
+  if (clearBtn) {
+    clearBtn.disabled = !seatsMap || seatsMap.size === 0;
+  }
+}
+
+function renderActiveSeatGrid() {
+  if (!state.activeSeatModal || !state.activeSeatModal.tripDetail) return;
+
+  renderSeatGrid({
+    tripDetail: state.activeSeatModal.tripDetail,
+    selectedSeatsMap: state.activeSeatModal.tempSeats,
+    container: document.getElementById("seatRowsContainer"),
+    passengerContainer: document.getElementById("seatPassengerList"),
+    totalPreviewNode: document.getElementById("seatTotalPreview"),
+    cabinLabelNode: document.getElementById("cabinFrontLabel"),
+    selectedChipsContainer: document.getElementById("seatSelectedChips"),
+    defaultPassengerName: state.user?.fullName || "",
+    onLimitReached: () => showModalAlert("seatModalAlert", "Tek siparişte yön başına en fazla 6 koltuk seçebilirsiniz.", "error"),
+    onSelectionChanged: (seatsMap) => {
+      clearModalAlert("seatModalAlert");
+      clearInvalidInputs("seatModal");
+      syncSeatSummaryControls(seatsMap);
+    }
+  });
+
+  syncSeatSummaryControls(state.activeSeatModal.tempSeats);
+}
+
+function handleFillMyInfoSeatModal() {
+  clearModalAlert("seatModalAlert");
+  clearInvalidInputs("seatModal");
+
+  if (!isLoggedIn() || !state.user) {
+    showModalAlert("seatModalAlert", "Oturum bilgisi bulunamadı; bilgileri elle doldurabilirsiniz.", "success");
+    return;
+  }
+
+  const fullName = (state.user.fullName || "").trim();
+  const email = (state.user.email || "").trim();
+  const phone = (state.user.phone || state.user.phoneNumber || "").trim();
+
+  if (state.activeSeatModal && state.activeSeatModal.tempSeats.size > 0 && fullName) {
+    const firstEntry = state.activeSeatModal.tempSeats.entries().next();
+    if (!firstEntry.done) {
+      const [seatNumber, item] = firstEntry.value;
+      if (!item.passengerName || !item.passengerName.trim()) {
+        item.passengerName = fullName;
+        const paxInput = document.getElementById(`pax-${seatNumber}`);
+        if (paxInput) {
+          paxInput.value = fullName;
+        }
+      }
+    }
+  }
+
+  if (!state.activeSeatModal?.isRoundTrip) {
+    if (email) {
+      document.getElementById("checkoutEmailInput").value = email;
+    }
+    if (phone) {
+      document.getElementById("checkoutPhoneInput").value = phone;
+    }
+  }
+
+  if (phone) {
+    showModalAlert("seatModalAlert", "Oturum bilgileriniz alanlara dolduruldu.", "success");
+  } else {
+    showModalAlert("seatModalAlert", "Ad soyad ve e-posta oturumdan dolduruldu; telefon bilgisini elle girebilirsiniz.", "success");
+  }
+}
+
+function handleFillMyInfoRoundTripModal() {
+  clearModalAlert("checkoutModalAlert");
+  clearInvalidInputs("checkoutModal");
+
+  if (!isLoggedIn() || !state.user) {
+    showModalAlert("checkoutModalAlert", "Oturum bilgisi bulunamadı; bilgileri elle doldurabilirsiniz.", "success");
+    return;
+  }
+
+  const email = (state.user.email || "").trim();
+  const phone = (state.user.phone || state.user.phoneNumber || "").trim();
+
+  if (email) {
+    document.getElementById("rtContactEmail").value = email;
+  }
+  if (phone) {
+    document.getElementById("rtContactPhone").value = phone;
+  }
+
+  if (phone) {
+    showModalAlert("checkoutModalAlert", "Oturum bilgileriniz iletişim alanlarına dolduruldu.", "success");
+  } else {
+    showModalAlert("checkoutModalAlert", "E-posta oturumdan dolduruldu; telefon bilgisini elle girebilirsiniz.", "success");
+  }
+}
+
 function setupModalControls() {
   document.getElementById("closeSeatModalBtn").addEventListener("click", closeSeatModal);
   document.getElementById("cancelSeatSelectionBtn").addEventListener("click", closeSeatModal);
@@ -505,16 +865,40 @@ function setupModalControls() {
     }
   });
   document.getElementById("confirmSeatSelectionBtn").addEventListener("click", handleConfirmSeatModal);
+  document.getElementById("fillMyInfoBtn").addEventListener("click", handleFillMyInfoSeatModal);
+  document.getElementById("clearSeatSelectionBtn").addEventListener("click", () => {
+    if (!state.activeSeatModal || !state.activeSeatModal.tripDetail) return;
+    clearModalAlert("seatModalAlert");
+    clearInvalidInputs("seatModal");
+    state.activeSeatModal.tempSeats.clear();
+    renderActiveSeatGrid();
+  });
+
+  document.getElementById("seatModal").addEventListener("input", (e) => {
+    if (e.target instanceof HTMLInputElement) {
+      e.target.classList.remove("input-invalid");
+    }
+    clearModalAlert("seatModalAlert");
+  });
+  document.getElementById("checkoutModal").addEventListener("input", (e) => {
+    if (e.target instanceof HTMLInputElement) {
+      e.target.classList.remove("input-invalid");
+    }
+    clearModalAlert("checkoutModalAlert");
+  });
 
   document.getElementById("openRoundTripCheckoutBtn").addEventListener("click", openRoundTripCheckoutModal);
   document.getElementById("closeCheckoutModalBtn").addEventListener("click", closeRoundTripCheckoutModal);
   document.getElementById("cancelRtCheckoutBtn").addEventListener("click", closeRoundTripCheckoutModal);
   document.getElementById("submitRtCheckoutBtn").addEventListener("click", submitRoundTripOrder);
+  document.getElementById("rtFillMyInfoBtn").addEventListener("click", handleFillMyInfoRoundTripModal);
 }
 
 async function openSeatModal(tripId, direction, isRoundTrip) {
   const modal = document.getElementById("seatModal");
   modal.classList.remove("hidden");
+  clearModalAlert("seatModalAlert");
+  clearInvalidInputs("seatModal");
 
   document.getElementById("seatLoadingState").classList.remove("hidden");
   document.getElementById("seatErrorState").classList.add("hidden");
@@ -550,16 +934,7 @@ async function openSeatModal(tripId, direction, isRoundTrip) {
       ? (direction === "outbound" ? "Gidiş Koltuklarını Kaydet" : "Dönüş Koltuklarını Kaydet")
       : "Bileti Satın Al";
 
-    renderSeatGrid({
-      tripDetail: detail,
-      selectedSeatsMap: tempSeats,
-      container: document.getElementById("seatRowsContainer"),
-      passengerContainer: document.getElementById("seatPassengerList"),
-      totalPreviewNode: document.getElementById("seatTotalPreview"),
-      cabinLabelNode: document.getElementById("cabinFrontLabel"),
-      defaultPassengerName: state.user?.fullName || "",
-      onLimitReached: () => showToast("Tek siparişte yön başına en fazla 6 koltuk seçebilirsiniz.", "error")
-    });
+    renderActiveSeatGrid();
 
     document.getElementById("seatLoadingState").classList.add("hidden");
     document.getElementById("seatSuccessState").classList.remove("hidden");
@@ -571,6 +946,8 @@ async function openSeatModal(tripId, direction, isRoundTrip) {
 }
 
 function closeSeatModal() {
+  clearModalAlert("seatModalAlert");
+  clearInvalidInputs("seatModal");
   document.getElementById("seatModal").classList.add("hidden");
   state.activeSeatModal = null;
 }
@@ -578,9 +955,12 @@ function closeSeatModal() {
 async function handleConfirmSeatModal() {
   if (!state.activeSeatModal || !state.activeSeatModal.tripDetail) return;
 
+  clearModalAlert("seatModalAlert");
+  clearInvalidInputs("seatModal");
+
   const { direction, isRoundTrip, tripDetail, tempSeats } = state.activeSeatModal;
   if (tempSeats.size === 0) {
-    showToast("Lütfen en az 1 koltuk seçiniz.", "error");
+    showModalAlert("seatModalAlert", "Lütfen en az 1 koltuk seçiniz.", "error");
     return;
   }
 
@@ -589,28 +969,63 @@ async function handleConfirmSeatModal() {
     passengerName: (s.passengerName || "").trim()
   }));
 
-  if (seatsList.some((s) => s.passengerName.length < 2)) {
-    showToast("Lütfen seçilen tüm koltuklar için yolcu adı soyadı giriniz.", "error");
+  const invalidSeats = seatsList.filter((s) => s.passengerName.length < 2);
+  if (invalidSeats.length > 0) {
+    invalidSeats.forEach((s) => {
+      document.getElementById(`pax-${s.seatNumber}`)?.classList.add("input-invalid");
+    });
+    showModalAlert(
+      "seatModalAlert",
+      "Lütfen seçili koltuklar için yolcu adını soyadını girin.",
+      "error"
+    );
+    focusInvalidField(document.getElementById(`pax-${invalidSeats[0].seatNumber}`));
     return;
   }
 
   if (isRoundTrip) {
     if (direction === "outbound") {
       state.selectedOutbound = { trip: tripDetail.trip, seats: seatsList };
+      closeSeatModal();
+      renderTripResults(state.searchResults);
+      showToast("Gidiş koltuk seçimi kaydedildi. Şimdi dönüş seferini seçebilirsiniz.", "success");
+
+      const returnGroup = document.getElementById("returnGroup");
+      if (returnGroup && !returnGroup.classList.contains("hidden")) {
+        returnGroup.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     } else {
       state.selectedReturn = { trip: tripDetail.trip, seats: seatsList };
+      closeSeatModal();
+      renderTripResults(state.searchResults);
+
+      if (state.selectedOutbound) {
+        openRoundTripCheckoutModal();
+      } else {
+        showToast("Dönüş koltuk seçimi kaydedildi. Şimdi gidiş seferini seçebilirsiniz.", "success");
+        const outboundGroup = document.getElementById("outboundGroup");
+        if (outboundGroup && !outboundGroup.classList.contains("hidden")) {
+          outboundGroup.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
     }
-    closeSeatModal();
-    renderTripResults(state.searchResults);
-    showToast(`${direction === "outbound" ? "Gidiş" : "Dönüş"} koltuk seçimi kaydedildi.`, "success");
     return;
   }
 
   // Tek Yön satın alma
-  const email = document.getElementById("checkoutEmailInput").value.trim();
-  const phone = document.getElementById("checkoutPhoneInput").value.trim();
+  const emailInput = document.getElementById("checkoutEmailInput");
+  const phoneInput = document.getElementById("checkoutPhoneInput");
+  const email = emailInput.value.trim();
+  const phone = phoneInput.value.trim();
   if (!email || !phone) {
-    showToast("Lütfen iletişim e-postası ve telefon numarası giriniz.", "error");
+    if (!email) emailInput.classList.add("input-invalid");
+    if (!phone) phoneInput.classList.add("input-invalid");
+    showModalAlert(
+      "seatModalAlert",
+      "Lütfen iletişim e-postası ve telefon numarasını girin.",
+      "error"
+    );
+    focusInvalidField(!email ? emailInput : phoneInput);
     return;
   }
 
@@ -630,7 +1045,7 @@ async function handleConfirmSeatModal() {
       await executeSearch();
       switchView("orders");
     } catch (err) {
-      showToast(err.message || "Bilet satın alma başarısız.", "error");
+      showModalAlert("seatModalAlert", err.message || "Bilet satın alma başarısız.", "error");
     } finally {
       btn.disabled = false;
     }
@@ -638,8 +1053,7 @@ async function handleConfirmSeatModal() {
 
   if (!isLoggedIn()) {
     pendingAfterAuth = executePurchase;
-    openAuthModal();
-    showToast("Biletinizi tamamlamak için lütfen giriş yapınız veya hızlı kayıt olunuz.", "error");
+    openAuthModal("Biletinizi tamamlamak için lütfen giriş yapınız veya hızlı kayıt olunuz.");
     return;
   }
 
@@ -686,18 +1100,34 @@ function openRoundTripCheckoutModal() {
     document.getElementById("rtContactEmail").value = state.user.email;
   }
 
+  clearModalAlert("checkoutModalAlert");
+  clearInvalidInputs("checkoutModal");
   document.getElementById("checkoutModal").classList.remove("hidden");
 }
 
 function closeRoundTripCheckoutModal() {
+  clearModalAlert("checkoutModalAlert");
+  clearInvalidInputs("checkoutModal");
   document.getElementById("checkoutModal").classList.add("hidden");
 }
 
 async function submitRoundTripOrder() {
-  const email = document.getElementById("rtContactEmail").value.trim();
-  const phone = document.getElementById("rtContactPhone").value.trim();
+  clearModalAlert("checkoutModalAlert");
+  clearInvalidInputs("checkoutModal");
+
+  const emailInput = document.getElementById("rtContactEmail");
+  const phoneInput = document.getElementById("rtContactPhone");
+  const email = emailInput.value.trim();
+  const phone = phoneInput.value.trim();
   if (!email || !phone) {
-    showToast("Lütfen iletişim e-postası ve telefon giriniz.", "error");
+    if (!email) emailInput.classList.add("input-invalid");
+    if (!phone) phoneInput.classList.add("input-invalid");
+    showModalAlert(
+      "checkoutModalAlert",
+      "Lütfen iletişim e-postası ve telefon numarasını girin.",
+      "error"
+    );
+    focusInvalidField(!email ? emailInput : phoneInput);
     return;
   }
 
@@ -726,7 +1156,7 @@ async function submitRoundTripOrder() {
       await executeSearch();
       switchView("orders");
     } catch (err) {
-      showToast(err.message || "Gidiş-dönüş bilet alınamadı.", "error");
+      showModalAlert("checkoutModalAlert", err.message || "Gidiş-dönüş bilet alınamadı.", "error");
     } finally {
       btn.disabled = false;
     }
@@ -734,8 +1164,7 @@ async function submitRoundTripOrder() {
 
   if (!isLoggedIn()) {
     pendingAfterAuth = executeRtPurchase;
-    openAuthModal();
-    showToast("Satın almayı tamamlamak için giriş yapınız.", "error");
+    openAuthModal("Satın almayı tamamlamak için lütfen giriş yapınız veya hızlı kayıt olunuz.");
     return;
   }
 
@@ -805,7 +1234,7 @@ function buildOrderCard(order) {
 
   right.append(el("strong", "price-main", formatPrice(order.totalAmount)));
 
-  const canCancel = isConfirmed && (isAdmin() || order.items.every((i) => new Date(i.departureTimeUtc).getTime() > Date.now()));
+  const canCancel = isConfirmed && (isAdmin() || order.items.every((i) => parseUtcDate(i.departureTimeUtc).getTime() > Date.now()));
   if (canCancel) {
     const cancelBtn = el("button", "btn btn-danger btn-sm", "Bileti İptal Et");
     cancelBtn.type = "button";
@@ -950,8 +1379,16 @@ async function handleAuthSuccess(authResponse) {
   }
 }
 
-function openAuthModal() {
-  document.getElementById("authFormError").classList.add("hidden");
+function openAuthModal(noticeMessage = "") {
+  const errBox = document.getElementById("authFormError");
+  if (noticeMessage) {
+    errBox.textContent = noticeMessage;
+    errBox.className = "toast error";
+    errBox.classList.remove("hidden");
+  } else {
+    errBox.textContent = "";
+    errBox.className = "toast error hidden";
+  }
   document.getElementById("authModal").classList.remove("hidden");
 }
 

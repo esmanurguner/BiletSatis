@@ -4,12 +4,12 @@ Bu belge, `.agents/` altındaki **1 Yönetici + 5 Uzman Ajan**, **7 Skill (`SKIL
 
 ```mermaid
 flowchart TD
-    User(["Kullanıcı İsteği"]) --> Orch["sahne-orkestrator
+    User(["Kullanıcı İsteği"]) --> Orch["bilet-orkestrator
 (Yönetici Ajan)"]
 
     Orch --> Arch["bilet-mimari
 (Mimari & ER)"]
-    Orch --> Dev["etkinlik-gelistirici
+    Orch --> Dev["bilet-gelistirici
 (Backend API & Identity)"]
     Orch --> UI["vitrin-tasarimci
 (Responsive Frontend)"]

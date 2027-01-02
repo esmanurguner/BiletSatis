@@ -167,8 +167,8 @@ public sealed class TripService : ITripService
             DestinationCityId = destinationCity.Id,
             DepartureTerminal = request.DepartureTerminal.Trim(),
             ArrivalTerminal = request.ArrivalTerminal.Trim(),
-            DepartureTimeUtc = request.DepartureTimeUtc.ToUniversalTime(),
-            ArrivalTimeUtc = request.ArrivalTimeUtc.ToUniversalTime(),
+            DepartureTimeUtc = TurkeyTimeHelper.EnsureUtc(request.DepartureTimeUtc),
+            ArrivalTimeUtc = TurkeyTimeHelper.EnsureUtc(request.ArrivalTimeUtc),
             BasePrice = Math.Round(request.BasePrice, 2, MidpointRounding.AwayFromZero),
             BusinessSurcharge = Math.Round(request.BusinessSurcharge, 2, MidpointRounding.AwayFromZero),
             SeatLayoutType = request.SeatLayoutType,
@@ -206,7 +206,7 @@ public sealed class TripService : ITripService
         _ = await _cityRepository.GetByIdAsync(request.DestinationCityId, cancellationToken)
             ?? throw new NotFoundException($"Varış şehri bulunamadı (Id: {request.DestinationCityId}).");
 
-        var normalizedDepartureUtc = request.DepartureTimeUtc.ToUniversalTime();
+        var normalizedDepartureUtc = TurkeyTimeHelper.EnsureUtc(request.DepartureTimeUtc);
         var hasOrders = await _tripRepository.HasOrdersAsync(id, cancellationToken);
         if (hasOrders && (trip.CompanyId != company.Id
                           || trip.OriginCityId != request.OriginCityId
@@ -225,7 +225,7 @@ public sealed class TripService : ITripService
         trip.DepartureTerminal = request.DepartureTerminal.Trim();
         trip.ArrivalTerminal = request.ArrivalTerminal.Trim();
         trip.DepartureTimeUtc = normalizedDepartureUtc;
-        trip.ArrivalTimeUtc = request.ArrivalTimeUtc.ToUniversalTime();
+        trip.ArrivalTimeUtc = TurkeyTimeHelper.EnsureUtc(request.ArrivalTimeUtc);
         trip.BasePrice = Math.Round(request.BasePrice, 2, MidpointRounding.AwayFromZero);
         trip.BusinessSurcharge = Math.Round(request.BusinessSurcharge, 2, MidpointRounding.AwayFromZero);
         trip.IsActive = request.IsActive;

@@ -24,7 +24,15 @@ export const state = {
   },
   selectedOutbound: null, // { trip, seats: [{ seatNumber, seatClass, seatClassName, price, passengerName }] }
   selectedReturn: null,
-  activeSeatModal: null // { direction: 'outbound'|'return', tripDetail, tempSeats: Map<string, object> }
+  activeSeatModal: null, // { direction: 'outbound'|'return', tripDetail, tempSeats: Map<string, object> }
+  adminData: {
+    trips: null,
+    companies: null,
+    cities: null,
+    orders: null,
+    errors: {}
+  },
+  adminSearchQuery: ""
 };
 
 export function loadAuthFromStorage() {

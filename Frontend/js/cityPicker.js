@@ -1,19 +1,4 @@
-import { el, clearNode } from "./formatters.js";
-
-/**
- * Türkçe karakterleri destekleyen arama normalizasyonu (ör. "cankiri" -> "Çankırı", "istanbul" -> "İstanbul").
- */
-function normalizeSearchText(text) {
-  return String(text || "")
-    .toLocaleLowerCase("tr-TR")
-    .replaceAll("ı", "i")
-    .replaceAll("ğ", "g")
-    .replaceAll("ü", "u")
-    .replaceAll("ş", "s")
-    .replaceAll("ö", "o")
-    .replaceAll("ç", "c")
-    .trim();
-}
+import { el, clearNode, normalizeSearchText } from "./formatters.js";
 
 export function createCityPicker({
   rootId,
@@ -22,6 +7,8 @@ export function createCityPicker({
   searchInputId,
   listId,
   hiddenInputId,
+  closeBtnId,
+  backdropId,
   allOptionLabel,
   onChange
 }) {
@@ -31,14 +18,29 @@ export function createCityPicker({
   const searchInput = document.getElementById(searchInputId);
   const listEl = document.getElementById(listId);
   const hiddenInput = document.getElementById(hiddenInputId);
+  const closeBtn = closeBtnId ? document.getElementById(closeBtnId) : null;
+  const backdrop = backdropId ? document.getElementById(backdropId) : null;
 
   let cities = [];
   let activeIndex = -1;
+
+  const mobileSheetQuery = window.matchMedia("(max-width: 420px)");
+
+  function isOpen() {
+    return !popover.classList.contains("hidden");
+  }
+
+  function syncBackdrop() {
+    if (!backdrop) return;
+    const anyOpen = Boolean(document.querySelector(".city-picker-popover:not(.hidden)"));
+    backdrop.classList.toggle("hidden", !(mobileSheetQuery.matches && anyOpen));
+  }
 
   function close() {
     popover.classList.add("hidden");
     trigger.setAttribute("aria-expanded", "false");
     activeIndex = -1;
+    syncBackdrop();
   }
 
   function open() {
@@ -47,7 +49,7 @@ export function createCityPicker({
         other.classList.add("hidden");
       }
     }
-    for (const otherTrigger of document.querySelectorAll(".city-picker-trigger")) {
+    for (const otherTrigger of document.querySelectorAll(".city-picker-trigger, .picker-trigger")) {
       if (otherTrigger !== trigger) {
         otherTrigger.setAttribute("aria-expanded", "false");
       }
@@ -55,6 +57,7 @@ export function createCityPicker({
 
     popover.classList.remove("hidden");
     trigger.setAttribute("aria-expanded", "true");
+    syncBackdrop();
     searchInput.value = "";
     renderOptions("");
     requestAnimationFrame(() => searchInput.focus());
@@ -201,8 +204,35 @@ export function createCityPicker({
     });
   }
 
+  if (closeBtn) {
+    closeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      close();
+      trigger.focus();
+    });
+  }
+
+  if (backdrop) {
+    backdrop.addEventListener("click", (e) => {
+      if (isOpen()) {
+        e.stopPropagation();
+        close();
+        trigger.focus();
+      }
+    });
+    window.addEventListener("resize", syncBackdrop);
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isOpen()) {
+      close();
+      trigger.focus();
+    }
+  });
+
   document.addEventListener("click", (e) => {
-    if (!root.contains(e.target)) {
+    if (e.target === backdrop) return;
+    if (!root.contains(e.target) && isOpen()) {
       close();
     }
   });
